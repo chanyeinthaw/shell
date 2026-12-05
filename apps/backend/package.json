@@ -4,14 +4,18 @@
   "type": "module",
   "scripts": {
     "typecheck": "effect-tsgo tsrs --noEmit",
-    "deploy": "tsx alchemy.run.ts"
+    "build:auth": "esbuild src/browser.ts --bundle --format=esm --minify --outfile=public/auth.js",
+    "deploy": "pnpm build:auth && alchemy deploy",
+    "plan": "pnpm build:auth && alchemy plan"
   },
   "dependencies": {
+    "@alchemy.run/cloudflare": "catalog:",
+    "@effect/platform-node": "catalog:",
+    "@effect/sql-d1": "4.2.0",
     "@simplewebauthn/browser": "^14.0.0",
     "@simplewebauthn/server": "^14.1.0",
-    "effect": "catalog:",
-    "hono": "^4.13.23",
-    "jose": "^6.2.19"
+    "alchemy": "catalog:",
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261202.1",

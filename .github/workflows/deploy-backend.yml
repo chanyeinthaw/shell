@@ -33,13 +33,13 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @shell/backend typecheck
+      # Alchemy 2 (needs Node 24.11+). Its state lives in the account's alchemy-state-store Worker,
+      # reached with the API token; no state password or token secrets.
       - name: Deploy with Alchemy
-        run: pnpm --filter @shell/backend run deploy
+        run: pnpm --filter @shell/backend run deploy --stage production --yes
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          ALCHEMY_PASSWORD: ${{ secrets.ALCHEMY_PASSWORD }}
-          ALCHEMY_STATE_TOKEN: ${{ secrets.ALCHEMY_STATE_TOKEN }}
           SHELL_SIGNING_KEY: ${{ secrets.SHELL_SIGNING_KEY }}
       - name: Verify API
         run: curl --fail --retry 4 --retry-delay 3 https://shell-api.satslab.xyz/health

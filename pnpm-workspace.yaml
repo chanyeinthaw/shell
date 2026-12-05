@@ -4,9 +4,12 @@ packages:
 
 # Versions match blob-1's tooling, where this setup comes from.
 catalog:
+  '@alchemy.run/cloudflare': 2.0.0-beta.88
+  '@effect/platform-node': 4.2.0
   '@effect/tsgo': 0.73.2
   '@oxlint/plugins': 1.94.0
   '@types/node': 24.12.4
+  alchemy: 2.0.0-beta.88
   effect: 4.2.0
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8000
   vite-plus: 1.7.0

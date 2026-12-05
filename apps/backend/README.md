@@ -1,6 +1,6 @@
 # Shell identity API
 
-Cloudflare Worker at `https://shell-api.satslab.xyz`, with D1 for accounts, passkeys, sessions, and the user's app library. Infrastructure is managed by Alchemy 0.94.0. Mini apps keep their own backends and data.
+Cloudflare Worker at `https://shell-api.satslab.xyz`, with D1 for accounts, passkeys, sessions, and the user's app library. Infrastructure is managed by Alchemy 2.0.0-beta.88 using Effect-based Worker and D1 bindings. Mini apps keep their own backends and data.
 
 ## Sign in
 
@@ -15,6 +15,7 @@ Accounts have a stable UUID. There are no passwords, email addresses, or account
 Apps that use identity declare `minHostApi: 3` in their `shell` package metadata.
 
 ```ts
+import { Effect } from 'effect'
 import { Shell } from '@shell/sdk'
 
 const program = Effect.gen(function* () {
@@ -61,16 +62,30 @@ The workflow requires these repository secrets:
 
 - `CLOUDFLARE_API_TOKEN`
 - `CLOUDFLARE_ACCOUNT_ID`
-- `ALCHEMY_PASSWORD`
-- `ALCHEMY_STATE_TOKEN`
 - `SHELL_SIGNING_KEY`, an ES256 private JWK
 
-Alchemy stores encrypted state in the dedicated `shell-alchemy-state` Worker. The app database is `shell-identity`; the public Worker is `shell-api`. D1 migrations are in `migrations/`. The database is retained if the infrastructure resource is removed.
+Alchemy 2 manages state through its Cloudflare state provider and the API token. It does not use the old `ALCHEMY_PASSWORD` or `ALCHEMY_STATE_TOKEN` secrets. The app database remains `shell-identity`; the public Worker remains `shell-api`. D1 migrations are in `migrations/`. The database is retained if the infrastructure resource is removed.
 
 For a manual deployment, provide those environment variables and run:
 
 ```sh
-pnpm --filter @shell/backend run deploy
+pnpm --filter @shell/backend run deploy --stage production --yes
 ```
 
-Do not change the state credentials or signing key during an ordinary deployment. Neither secrets nor generated deployment state belong in Git.
+Node 24.11 or newer is required. Other stages use separate Worker and database names and do not bind the production domain.
+
+Before the first Alchemy 2 production deployment, inspect the adoption plan:
+
+```sh
+pnpm --filter @shell/backend run plan --stage production --adopt
+```
+
+The migration must adopt the existing `shell-api` Worker and `shell-identity` database. It must preserve the signing key, public domain, accounts, and installed-app library. Alchemy 2 imports the existing `d1_migrations` history into `__alchemy_migrations`; it leaves the old history table in place. No schema changes are needed for this rewrite.
+
+Apply that first deployment with `run deploy --stage production --adopt --yes` only after checking the plan. Subsequent deployments and CI omit `--adopt`. Keep the same signing key. Neither secrets nor generated deployment state belong in Git.
+
+## Implementation
+
+`src/worker.ts` declares the Alchemy Worker, Effect HTTP router, configuration, and hourly cleanup trigger. `src/Database.ts` declares the retained D1 resource. `src/Store.ts` uses Alchemy's Effect SQL binding for all queries. `src/routes.ts` implements the existing HTTP contract with Effect; `src/Passkeys.ts` adapts SimpleWebAuthn, and `src/Crypto.ts` handles tokens with Effect-wrapped WebCrypto.
+
+The passkey browser script also uses Effect for HTTP requests and ceremonies. SimpleWebAuthn remains the WebAuthn verifier; there is no Hono router or raw D1 Promise API. Request bodies are limited to 64 KiB, including streamed requests without a `Content-Length` header.
