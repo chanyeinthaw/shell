@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Gate shown until the user signs in. Signing in with a passkey also creates the account.
+/// Gate shown until the user signs in. The web sheet it opens offers sign-in or account creation with a passkey.
 struct SignInView: View {
   @Environment(AppModel.self) private var model
 
@@ -19,7 +19,7 @@ struct SignInView: View {
         // Matches @shell/ui's primary Button: gray-900 capsule, 56pt, 16pt semibold Geist label.
         Button { Task { await model.signIn() } } label: {
           ZStack {
-            Text("Sign in with Passkey").opacity(model.identity.signingIn ? 0 : 1)
+            Text("Sign In").opacity(model.identity.signingIn ? 0 : 1)
             if model.identity.signingIn { ProgressView().tint(.white) }
           }
           .font(.custom("Geist", size: 16).weight(.semibold))
@@ -28,11 +28,6 @@ struct SignInView: View {
           .background(Color(red: 24 / 255, green: 24 / 255, blue: 24 / 255), in: .capsule)
         }
         .disabled(model.identity.signingIn)
-
-        Text("Signing in with a passkey also creates your account.")
-          .font(.custom("Geist", size: 14))
-          .foregroundStyle(Color(red: 113 / 255, green: 118 / 255, blue: 128 / 255))
-          .multilineTextAlignment(.center)
 
         if let error = model.error {
           Text(error)
