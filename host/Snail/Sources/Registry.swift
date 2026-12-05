@@ -73,7 +73,10 @@ nonisolated enum InstallError: LocalizedError {
 
   func uninstall(_ app: InstalledApp) async {
     try? FileManager.default.removeItem(at: bundleDir(for: app.id))
-    try? await WKWebsiteDataStore.remove(forIdentifier: app.dataStoreID)
+    // Clear the store rather than delete it: WKWebsiteDataStore.remove(forIdentifier:) crashes inside
+    // WebKit (null RunLoop in removeDataStoreWithIdentifierImpl) on iOS 27. An empty store is harmless.
+    let store = WKWebsiteDataStore(forIdentifier: app.dataStoreID)
+    await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
     Keychain.delete(service: "snail.\(app.id)", key: nil)
     let center = UNUserNotificationCenter.current()
     let pending = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("\(app.id):") }
