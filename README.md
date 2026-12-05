@@ -27,7 +27,7 @@ App metadata comes from the app's `package.json`: `version` and the `snail` key 
 
 ## Running apps
 
-The X button returns to the app grid. Apps that opt into background retention keep their session in memory. Tapping a running app's icon resumes the same page without reloading. A green dot marks running apps. Long-press an icon and choose **Close App** to end its session. `snail.app.close()` also ends the session. Updating or removing an app closes its running session.
+The X button returns to the app grid. Apps that opt into background retention keep their session in memory. Tapping a running app's icon resumes the same page without reloading. A blue dot before the app name marks running apps that opted into background retention. Long-press an icon and choose **Close App** to end its session. `snail.app.close()` also ends the session. Updating or removing an app closes its running session.
 
 Apps close by default when you return to the grid or switch apps. Set `snail.runsInBackground` to `true` in the app's `package.json` to keep its session open:
 

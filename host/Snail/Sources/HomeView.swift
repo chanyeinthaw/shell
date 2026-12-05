@@ -26,7 +26,7 @@ struct HomeView: View {
                 border: app.manifest.iconBorder ?? false,
                 phase: activity?.phase,
                 failed: model.registry.failures[app.id] != nil,
-                running: model.sessions[app.id] != nil
+                running: app.manifest.runsInBackground == true && model.sessions[app.id] != nil
               ) {
                 if model.sessions[app.id] != nil {
                   Button("Close App", systemImage: "xmark.circle") { model.close(app.id) }
@@ -263,22 +263,20 @@ private struct AppTile<Menu: View>: View {
               .offset(x: 6, y: -6)
           }
         }
-        .overlay(alignment: .bottomTrailing) {
-          if running {
-            Circle()
-              .fill(.green)
-              .frame(width: 10, height: 10)
-              .overlay { Circle().stroke(Color(.systemBackground), lineWidth: 2) }
-              .offset(x: 2, y: 2)
-              .accessibilityHidden(true)
-          }
-        }
         .contentShape(.contextMenuPreview, Squircle())
         .contextMenu { menu }
-      Text(label)
-        .font(.footnote)
-        .foregroundStyle(phase == nil ? .primary : .secondary)
-        .lineLimit(1)
+      HStack(spacing: 4) {
+        if running {
+          Circle()
+            .fill(.blue)
+            .frame(width: 6, height: 6)
+            .accessibilityHidden(true)
+        }
+        Text(label)
+          .font(.footnote)
+          .foregroundStyle(phase == nil ? .primary : .secondary)
+          .lineLimit(1)
+      }
     }
     .frame(maxWidth: .infinity)
     .contentShape(.rect)
