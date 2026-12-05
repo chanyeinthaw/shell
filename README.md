@@ -41,9 +41,9 @@ Apps without Effect use `import { shell } from '@shell/sdk/promise'`: the same c
 
 ## Install and update
 
-Shell installs from a manifest URL. You can paste the URL in the app or open `shell://install?url=<manifest>`. The manifest's `bundle` can be absolute or relative to the manifest URL. Shell verifies the zip against `sha256`, checks that the `manifest.json` inside the zip has the same id and version, and then swaps the bundle into place. To update, pull to refresh on the home screen, or long-press an app's icon and choose Check for Update. Either way, Shell re-fetches the same manifest URL.
+Shell installs from a manifest URL. You can paste the URL in the app or open `shell://install?url=<manifest>`. The manifest's `bundle` can be absolute or relative to the manifest URL. Shell verifies the zip against `sha256`, checks that the `manifest.json` inside the zip has the same id and version, and then swaps the bundle into place. To update, long-press an app's icon and choose Check for Update. Shell re-fetches the same manifest URL. Pull-to-refresh now syncs documents and the installed-app library without checking app versions.
 
-App metadata comes from the app's `package.json`: `version` and the `shell` key (`id`, `name`, `icon`, `entry`, `minHostApi`). Set `minHostApi` to the bridge level the app needs: 1 for the original bridge, 2 for the embedded camera, 3 for Shell identity. Older Shell builds refuse to install apps that need a newer level. Set `iconBorder: true` for an icon that blends into the background, such as a white one; Shell then draws a hairline around it.
+App metadata comes from the app's `package.json`: `version` and the `shell` key (`id`, `name`, `icon`, `entry`, `minHostApi`). Set `minHostApi` to the bridge level the app needs: 1 for the original bridge, 2 for the embedded camera, 3 for Shell identity, 4 for local document storage. Older Shell builds refuse to install apps that need a newer level. Set `iconBorder: true` for an icon that blends into the background, such as a white one; Shell then draws a hairline around it.
 
 ## Running apps
 
@@ -115,3 +115,7 @@ Web views are inspectable. Open Safari, then Develop → (device) → the mini a
 Shell opens on a passkey sign-in screen; signing in also creates your account. Shell remembers your installed apps and restores them after sign-in on another installation. Apps receive a stable user ID and short-lived identity tokens through `shell.auth`; their data stays with their own backends. See [the identity API](apps/backend/README.md) for the token contract and deployment instructions.
 
 Backend deployments use `backend-YYYY-MM-DD` tags (or `backend-YYYY-MM-DD.N` for more deploys that day) on `main`, independently of host releases.
+
+## Document storage
+
+`@shell/sdk/storage` provides a schema-validated local document database in iOS Shell, with a durable sync queue backed by Workers and D1. Reads work offline; writes commit locally before syncing. Native, auth, storage, and HTTP APIs have separate SDK import paths. See [the SDK reference](packages/sdk/README.md) for queries, search, observation, conflict rules, and sync status.

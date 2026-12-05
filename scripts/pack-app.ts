@@ -14,7 +14,7 @@
  * --seed copies the zip into host/Seed so Debug builds of the host install it on launch.
  *
  * Manifest fields come from the app's package.json: `version` plus the `shell` key (id, name, icon, entry,
- * minHostApi, iconBorder, runsInBackground). `minHostApi` defaults to 1; set it to the bridge level the app needs (2 for the camera, 3 for identity).
+ * minHostApi, iconBorder, runsInBackground). `minHostApi` defaults to 1; set it to the bridge level the app needs (2 for the camera, 3 for identity, 4 for local storage).
  * `iconBorder: true` draws a hairline around the icon, for icons that blend into the background.
  * `runsInBackground` defaults to false; true retains the session when returning to the home screen.
  * Also used by .github/workflows/release-app.yml for apps in other repos.

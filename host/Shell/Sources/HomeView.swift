@@ -77,10 +77,7 @@ struct HomeView: View {
           ContentUnavailableView("No Apps", systemImage: "square.dashed", description: Text("Install one from a manifest URL."))
         }
       }
-      .refreshable {
-        await model.restoreLibrary()
-        await updateAll()
-      }
+      .refreshable { await model.syncAll() }
       .navigationTitle("Apps")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -164,19 +161,7 @@ struct HomeView: View {
     }
   }
 
-  /// Checks every app, then lets the downloads continue on their tiles after the refresh ends.
-  private func updateAll() async {
-    for app in model.registry.apps where model.registry.activities[app.id] == nil {
-      guard let manifestURL = app.manifestURL else { continue }
-      do {
-        let remote = try await Registry.fetchManifest(manifestURL)
-        guard remote.version.compare(app.manifest.version, options: .numeric) == .orderedDescending else { continue }
-        Task { _ = try? await model.registry.install(remote, from: manifestURL) }
-      } catch {
-        model.error = "\(app.manifest.name): \(error.localizedDescription)"
-      }
-    }
-  }
+
 }
 
 /// Shell glyph + "Apps", leading in the bar.

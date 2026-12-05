@@ -13,6 +13,7 @@ import { ApiError } from './errors.ts'
 import { physicalName, productionStage } from './names.ts'
 import * as Routes from './routes.ts'
 import * as Store from './Store.ts'
+import * as Sync from './Sync.ts'
 
 const isApiError = Schema.is(ApiError)
 const maxBodyBytes = 65536
@@ -86,6 +87,7 @@ export default class Api extends Cloudflare.Worker<Api>()(
         Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(maxBodyBytes)),
         Effect.map(HttpServerResponse.setHeaders(securityHeaders)),
         Effect.provideService(Store.Store, store),
+        Effect.provideService(Sync.Sync, Sync.make(sql)),
         Effect.provideServiceEffect(Routes.TokenSigner, signer),
         Effect.provideServiceEffect(Routes.PublicOrigin, origin),
       ),

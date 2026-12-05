@@ -26,7 +26,7 @@ struct ShellApp: App {
           HomeView()
             .task {
               await model.installSeeds()
-              await model.restoreLibrary()
+              await model.syncAll()
             }
         }
       }
@@ -37,7 +37,7 @@ struct ShellApp: App {
         guard scenePhase != .inactive else { return }
         model.setForeground(scenePhase == .active)
         // Keeps the library in step with other installations without a manual sync.
-        if scenePhase == .active { Task { await model.restoreLibrary() } }
+        if scenePhase == .active { Task { await model.syncAll() } }
       }
     }
   }
@@ -53,6 +53,7 @@ struct ShellApp: App {
   private(set) var sessions: [String: MiniAppSession] = [:]
   var active: MiniAppSession?
   private var foreground = true
+  @ObservationIgnored private var documentSync: DocumentSync?
   var error: String?
 
   init() {
@@ -116,6 +117,7 @@ struct ShellApp: App {
   func setForeground(_ foreground: Bool) {
     self.foreground = foreground
     active?.setForeground(foreground)
+    documentSync?.setForeground(foreground)
   }
 
   func signIn() async {
@@ -124,10 +126,12 @@ struct ShellApp: App {
       let guestApps = registry.accountID == nil ? registry.apps : []
       try await identity.signIn()
       for id in Array(sessions.keys) { close(id) }
+      documentSync?.stop()
+      documentSync = nil
       registry = Registry(accountID: identity.user?.id)
       connectRegistry()
       for app in guestApps { try await identity.remember(app) }
-      await restoreLibrary()
+      await syncAll()
     } catch let failure as ASWebAuthenticationSessionError where failure.code == .canceledLogin {
     } catch { self.error = error.localizedDescription }
   }
@@ -136,9 +140,35 @@ struct ShellApp: App {
     do {
       try await identity.signOut()
       for id in Array(sessions.keys) { close(id) }
+      documentSync?.stop()
+      documentSync = nil
       registry = Registry()
       connectRegistry()
     } catch { self.error = error.localizedDescription }
+  }
+
+  func storage() throws -> DocumentSync {
+    guard let accountID = identity.user?.id else { throw Identity.Failure.signedOut }
+    if let documentSync, documentSync.accountID == accountID { return documentSync }
+    documentSync?.stop()
+    let engine = try DocumentSync(accountID: accountID, identity: identity)
+    engine.onChange = { [weak self] app, collection in self?.sessions[app]?.emit("storage.changed", ["collection": collection]) }
+    engine.onStatus = { [weak self] app, status in self?.sessions[app]?.emit("storage.status", status) }
+    documentSync = engine
+    engine.setForeground(foreground)
+    return engine
+  }
+
+  /// Pull-to-sync restores the app library and drains document changes; it never checks app versions.
+  func syncAll() async {
+    await restoreLibrary()
+    guard identity.user != nil else { return }
+    do {
+      let engine = try storage()
+      for app in registry.apps { try engine.register(app: app.id) }
+      try await engine.sync()
+    } catch is CancellationError {
+    } catch { self.error = "Couldn't sync app data: \(error.localizedDescription)" }
   }
 
   /// Merge local installs into the account, then reinstall missing apps from their manifest URLs.

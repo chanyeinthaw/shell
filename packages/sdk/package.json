@@ -5,7 +5,14 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./promise": "./src/promise.ts"
+    "./promise": "./src/promise.ts",
+    "./native": "./src/Native.ts",
+    "./auth": "./src/Auth.ts",
+    "./storage": "./src/Storage.ts",
+    "./http": "./src/ShellHttpClient.ts",
+    "./auth/promise": "./src/auth/promise.ts",
+    "./native/promise": "./src/native/promise.ts",
+    "./storage/promise": "./src/storage/promise.ts"
   },
   "scripts": {
     "typecheck": "effect-tsgo tsrs --noEmit"

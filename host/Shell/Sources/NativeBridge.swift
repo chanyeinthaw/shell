@@ -34,6 +34,8 @@ final class NativeBridge: NSObject, WKScriptMessageHandlerWithReply {
     do {
       let params = try JSONSerialization.data(withJSONObject: body["params"] ?? [String: Any]())
       return (try await handle(method, Params(data: params), session), nil)
+    } catch Identity.Failure.signedOut {
+      return (nil, Self.encode(Failure(code: .denied, message: "Sign in to Shell")))
     } catch let failure as Failure {
       return (nil, Self.encode(failure))
     } catch {
@@ -50,9 +52,43 @@ final class NativeBridge: NSObject, WKScriptMessageHandlerWithReply {
     }
   }
 
+  private static func documentReply(_ value: some Encodable) throws -> Any {
+    try JSONSerialization.jsonObject(with: JSONEncoder().encode(value), options: [.fragmentsAllowed])
+  }
+
   private func handle(_ method: String, _ params: Params, _ session: MiniAppSession) async throws -> Any? {
     let appID = session.app.id
     switch method {
+    case "storage.get", "storage.query", "storage.insert", "storage.update", "storage.delete", "storage.sync", "storage.status", "storage.failures", "storage.discardFailure":
+      let engine = try AppModel.shared.storage()
+      try engine.register(app: appID)
+      let database = engine.database
+      switch method {
+      case "storage.get":
+        let p: DocumentWrite = try params.decode()
+        let value = try await Task.detached { try database.get(app: appID, collection: p.collection, id: p.id) }.value
+        return try Self.documentReply(value)
+      case "storage.query":
+        let p: DocumentQuery = try params.decode()
+        let page = try await Task.detached { try database.query(app: appID, request: p) }.value
+        return try Self.documentReply(page)
+      case "storage.insert", "storage.update", "storage.delete":
+        let p: DocumentWrite = try params.decode()
+        let operation: DocumentMutation.Operation = method == "storage.insert" ? .insert : method == "storage.update" ? .update : .delete
+        try await Task.detached { try database.write(app: appID, request: p, operation: operation) }.value
+        engine.changed(app: appID, collection: p.collection)
+        return nil
+      case "storage.sync":
+        try await engine.sync()
+        return nil
+      case "storage.discardFailure":
+        struct P: Decodable { let id: String }
+        if let collection = try database.discardFailure(app: appID, id: params.decode(P.self).id) { engine.changed(app: appID, collection: collection) }
+        return nil
+      case "storage.status": return try Self.documentReply(engine.status(app: appID))
+      default: return try Self.documentReply(engine.database.failures(app: appID))
+      }
+
     case "ui.alert":
       let p: TitleMessage = try params.decode()
       await presentAlert(p.title, p.message, actions: [("OK", .default)])

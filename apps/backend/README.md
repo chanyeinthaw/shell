@@ -1,6 +1,6 @@
 # Shell identity API
 
-Cloudflare Worker at `https://shell-api.satslab.xyz`, with D1 for accounts, passkeys, sessions, and the user's app library. Infrastructure is managed by Alchemy 2.0.0-beta.88 using Effect-based Worker and D1 bindings. Mini apps keep their own backends and data.
+Cloudflare Worker at `https://shell-api.satslab.xyz`, with D1 for accounts, passkeys, sessions, and the user's app library. Infrastructure is managed by Alchemy 2.0.0-beta.88 using Effect-based Worker and D1 bindings. Mini apps can use their own backends or opt into Shell document storage.
 
 ## Sign in
 
@@ -89,3 +89,11 @@ Apply that first deployment with `run deploy --stage production --adopt --yes` o
 `src/worker.ts` declares the Alchemy Worker, Effect HTTP router, configuration, and hourly cleanup trigger. `src/Database.ts` declares the retained D1 resource. `src/Store.ts` uses Alchemy's Effect SQL binding for all queries. `src/routes.ts` implements the existing HTTP contract with Effect; `src/Passkeys.ts` adapts SimpleWebAuthn, and `src/Crypto.ts` handles tokens with Effect-wrapped WebCrypto.
 
 The passkey browser script also uses Effect for HTTP requests and ceremonies. SimpleWebAuthn remains the WebAuthn verifier; there is no Hono router or raw D1 Promise API. Request bodies are limited to 64 KiB, including streamed requests without a `Content-Length` header.
+
+## Document sync
+
+`POST /v1/storage/:appId/sync` uses the native host session. The host supplies the calling app ID. The Effect endpoint accepts a cursor and up to ten mutations, then returns acknowledgements and up to 64 ordered changes, plus a cursor and `hasMore`. The native host bounds request bytes and drains subsequent pages.
+
+`0002_document_sync.sql` adds generic documents, mutation receipts, and an append-only change log. The authenticated user and app scope every query. Each mutation runs as an atomic D1 batch, including rejection or deduplication receipts. Top-level field patches merge independent edits; same-field writes follow server acceptance order. Tombstones reject stale resurrection. Mutation receipts and history are retained in this version. Ten mutations keep a request within D1's free-tier query budget.
+
+The server does not register app schemas or run app-specific migrations. Effect Schema validation stays in the SDK. See [the SDK reference](../../packages/sdk/README.md) for the local SQLite database, sync queue, query API, and failure recovery.

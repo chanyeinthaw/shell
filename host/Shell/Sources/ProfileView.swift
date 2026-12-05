@@ -203,12 +203,12 @@ private struct StorageView: View {
 
     List {
       VStack(alignment: .leading, spacing: 16) {
-        PageHeader(title: Self.format(bundles + data), subtitle: "Used by Shell apps")
+        PageHeader(title: Self.format(bundles + data), subtitle: "Apps and web data")
           .padding(.horizontal, -20)
         UsageBar(parts: [Double(bundles), Double(data)])
         HStack(spacing: 20) {
           Legend(color: .primary, label: "Apps", value: Self.format(bundles))
-          Legend(color: .primary.opacity(0.25), label: "Data", value: Self.format(data))
+          Legend(color: .primary.opacity(0.25), label: "Web data", value: Self.format(data))
         }
       }
       .padding(.horizontal, 20)
@@ -218,7 +218,7 @@ private struct StorageView: View {
 
       ForEach(rows, id: \.app.id) { row in
         Button { clearing = row.app } label: {
-          AppListRow(app: row.app, subtitle: "App \(Self.format(row.bundle)) · Data \(Self.format(row.data))") {
+          AppListRow(app: row.app, subtitle: "App \(Self.format(row.bundle)) · Web data \(Self.format(row.data))") {
             Text(Self.format(row.bundle + row.data)).foregroundStyle(.secondary)
           }
         }
@@ -238,7 +238,7 @@ private struct StorageView: View {
         }
       }
     } message: { app in
-      Text("\(app.manifest.name) stays installed but loses everything it saved on this device.")
+      Text("Clears \(app.manifest.name) web data and secure settings. Synced documents and pending writes are kept.")
     }
   }
 

@@ -9,6 +9,7 @@ import type {
   User,
 } from './schemas.ts'
 import * as Shell from './Shell.ts'
+import { database } from './storage/promise.ts'
 import type { ShellError } from './ShellError.ts'
 
 /**
@@ -34,6 +35,7 @@ const fire = (use: (shell: Shell.Interface) => Effect.Effect<void>) => {
 const orNull = <A>(option: Option.Option<A>) => Option.getOrNull(option)
 
 export const shell = {
+  storage: database,
   get available(): boolean {
     return runtime.runSync(withShell(s => Effect.succeed(s.available)))
   },

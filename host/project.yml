@@ -14,6 +14,9 @@ settings:
     CODE_SIGN_STYLE: Automatic
     TARGETED_DEVICE_FAMILY: "1"
 packages:
+  GRDB:
+    url: https://github.com/groue/GRDB.swift
+    from: 7.8.0
   ZIPFoundation:
     url: https://github.com/weichsel/ZIPFoundation
     from: 0.9.19
@@ -34,6 +37,7 @@ targets:
         buildPhase: resources
     dependencies:
       - package: ZIPFoundation
+      - package: GRDB
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.chan.shell

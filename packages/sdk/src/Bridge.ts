@@ -59,14 +59,26 @@ export interface Interface {
 
 export class Bridge extends Context.Service<Bridge, Interface>()('@shell/sdk/Bridge') {}
 
+// Independent SDK runtimes must all receive events from the one WebKit callback.
+const listeners = new Set<(event: HostEvent) => void>()
+
 export const layer = Layer.effect(
   Bridge,
   Effect.gen(function* () {
     const handler = window.webkit?.messageHandlers?.shell
     const pubsub = yield* PubSub.unbounded<HostEvent>()
+    const listener = (event: HostEvent) => {
+      PubSub.publishUnsafe(pubsub, event)
+    }
+    listeners.add(listener)
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        listeners.delete(listener)
+      }),
+    )
     window.__shell = {
       emit: (name, payload) => {
-        PubSub.publishUnsafe(pubsub, { name, payload })
+        for (const notify of listeners) notify({ name, payload })
       },
     }
 

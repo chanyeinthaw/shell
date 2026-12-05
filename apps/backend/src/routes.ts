@@ -16,6 +16,7 @@ import { ApiError, badRequest, signInExpired, unauthorized } from './errors.ts'
 import { authorizePage } from './page.ts'
 import * as Passkeys from './Passkeys.ts'
 import { Store } from './Store.ts'
+import * as Sync from './Sync.ts'
 
 /** The API's public URL (`https://shell-api.satslab.xyz` in production): passkey RP, JWT issuer. */
 export class PublicOrigin extends Context.Service<PublicOrigin, string>()(
@@ -41,6 +42,7 @@ const registerBody = HttpServerRequest.schemaBodyJson(RegisterInput)
 const loginBody = HttpServerRequest.schemaBodyJson(LoginInput)
 const exchangeBody = HttpServerRequest.schemaBodyJson(ExchangeInput)
 const tokenBody = HttpServerRequest.schemaBodyJson(AppTokenInput)
+const syncBody = HttpServerRequest.schemaBodyJson(Sync.Input)
 const libraryBody = HttpServerRequest.schemaBodyJson(LibraryInput)
 const appPath = HttpRouter.schemaPathParams(AppPath)
 const decodeAppId = Schema.decodeEffect(AppTokenInput)
@@ -243,6 +245,14 @@ const removeApp = Effect.gen(function* () {
   return noContent
 })
 
+const sync = Effect.gen(function* () {
+  const { userId } = yield* session
+  const { id } = yield* parsed(appPath)
+  const { appId } = yield* parsed(decodeAppId({ appId: id }))
+  const request = yield* parsed(syncBody)
+  return yield* json(yield* (yield* Sync.Sync).exchange(userId, appId, request))
+})
+
 export const layer = Layer.mergeAll(
   HttpRouter.add('GET', '/health', json({ name: 'Shell', status: 'ok' })),
   HttpRouter.add('GET', '/', HttpServerResponse.redirect('/health')),
@@ -252,6 +262,7 @@ export const layer = Layer.mergeAll(
   HttpRouter.add('POST', '/passkeys/login', login),
   HttpRouter.add('POST', '/session/exchange', exchange),
   HttpRouter.add('GET', '/.well-known/jwks.json', jwks),
+  HttpRouter.add('POST', '/v1/storage/:id/sync', sync),
   HttpRouter.add('GET', '/v1/me', me),
   HttpRouter.add('DELETE', '/v1/session', signOut),
   HttpRouter.add('POST', '/v1/token', appToken),

@@ -122,13 +122,20 @@ nonisolated struct LibraryApp: Codable, Sendable {
     _ = try await request("v1/apps/\(appID)", method: "DELETE")
   }
 
+  func exchangeDocuments(appID: String, request: DocumentSyncRequest, accountID: String) async throws -> DocumentSyncReply {
+    guard user?.id == accountID else { throw Failure.signedOut }
+    let data = try await self.request("v1/storage/\(appID)/sync", method: "POST", rawBody: JSONEncoder().encode(request))
+    guard user?.id == accountID else { throw Failure.signedOut }
+    return try JSONDecoder().decode(DocumentSyncReply.self, from: data)
+  }
+
   private func clear() {
     Keychain.delete(service: "shell.identity", key: "session")
     session = nil
     user = nil
   }
 
-  private func request(_ path: String, method: String = "GET", body: [String: String]? = nil, authenticated: Bool = true) async throws -> Data {
+  private func request(_ path: String, method: String = "GET", body: [String: String]? = nil, rawBody: Data? = nil, authenticated: Bool = true) async throws -> Data {
     var request = URLRequest(url: Self.origin.appending(path: path))
     request.httpMethod = method
     if authenticated {
@@ -137,6 +144,10 @@ nonisolated struct LibraryApp: Codable, Sendable {
     }
     if let body {
       request.httpBody = try JSONEncoder().encode(body)
+      request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    }
+    if let rawBody {
+      request.httpBody = rawBody
       request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     }
     let (data, response) = try await URLSession.shared.data(for: request)

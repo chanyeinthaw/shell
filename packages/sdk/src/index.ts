@@ -17,3 +17,7 @@ export * as Shell from './Shell.ts'
 export * as ShellHttpClient from './ShellHttpClient.ts'
 export { isShellError, ShellError, ShellErrorCode } from './ShellError.ts'
 export * from './schemas.ts'
+
+export * as Native from './Native.ts'
+export * as Auth from './Auth.ts'
+export * as Storage from './Storage.ts'
