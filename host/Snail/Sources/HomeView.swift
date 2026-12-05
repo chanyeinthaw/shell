@@ -4,6 +4,7 @@ struct HomeView: View {
   @Environment(AppModel.self) private var model
   @State private var adding = false
   @State private var openAfterAdding: String?
+  @State private var removing: InstalledApp?
 
   @Environment(\.colorScheme) private var colorScheme
 
@@ -20,7 +21,8 @@ struct HomeView: View {
                 if app.manifestURL != nil {
                   Button("Check for Update", systemImage: "arrow.down.circle") { Task { await update(app) } }
                 }
-                Button("Remove", systemImage: "trash", role: .destructive) { Task { await model.registry.uninstall(app) } }
+                // Confirm first: removing the tile while its own context menu is still dismissing crashes.
+                Button("Remove", systemImage: "trash", role: .destructive) { removing = app }
               }
             }
             .buttonStyle(.plain)
@@ -51,6 +53,19 @@ struct HomeView: View {
       } content: {
         InstallSheet { openAfterAdding = $0 }
       }
+      .confirmationDialog(
+        "Remove \(removing?.manifest.name ?? "app")?",
+        isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } },
+        titleVisibility: .visible,
+        presenting: removing
+      ) { app in
+        Button("Remove", role: .destructive) { Task { await model.registry.uninstall(app) } }
+      } message: { _ in
+        Text("Its data is deleted too.")
+      }
+      .alert(model.notice ?? "", isPresented: Binding { model.notice != nil } set: { if !$0 { model.notice = nil } }) {
+        Button("OK") {}
+      }
       .alert("Error", isPresented: Binding { model.error != nil } set: { if !$0 { model.error = nil } }) {
         Button("OK") {}
       } message: {
@@ -66,7 +81,11 @@ struct HomeView: View {
 
   private func update(_ app: InstalledApp) async {
     do {
-      if try await !model.registry.update(app) { model.error = "\(app.manifest.name) is up to date" }
+      if try await model.registry.update(app) {
+        model.notice = "\(app.manifest.name) updated to \(model.registry.app(app.id)?.manifest.version ?? "the latest version")"
+      } else {
+        model.notice = "\(app.manifest.name) is up to date"
+      }
     } catch {
       model.error = error.localizedDescription
     }

@@ -44,9 +44,10 @@ struct MiniAppView: View {
       session.setAppearance(scheme)
       session.emit("appearance", scheme == .dark ? "dark" : "light")
     }
+    // The camera isn't stopped on background: iOS interrupts the capture session (the camera turns
+    // off) and resumes it on return, which is much faster than rebuilding it.
     .onChange(of: scenePhase) {
       guard scenePhase != .inactive else { return }
-      if scenePhase == .background { Task { await session.camera.stop(notify: true) } }
       session.emit("visibility", scenePhase == .active ? "foreground" : "background")
     }
   }

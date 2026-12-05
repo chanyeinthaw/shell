@@ -45,18 +45,29 @@ import WebKit
     preview.isHidden = true
   }
 
+  /// Idempotent: calling it while running only applies the new options, without restarting.
   func start(facing: AVCaptureDevice.Position, detect: [AVMetadataObject.ObjectType], region: CGRect?) async throws {
     try await Self.requestAccess()
     if let other = Self.running, other !== self { await other.stop(notify: true) }
+    let fresh = capture == nil
     let capture = self.capture ?? CaptureSession { [weak self] value, symbology in
       Task { @MainActor in self?.emit("camera.code", ["value": value, "symbology": symbology]) }
     }
-    try await capture.start(facing: facing, detect: detect)
+    if fresh {
+      // Attach the preview before the session starts: attaching it to a running session makes
+      // AVFoundation reconfigure the pipeline, which shows as a long black or white wait.
+      preview.videoLayer.session = capture.session
+      preview.isHidden = false
+      webView?.setTransparent(true)
+    }
+    do {
+      try await capture.start(facing: facing, detect: detect)
+    } catch {
+      if fresh { tearDownPreview() }
+      throw error
+    }
     self.capture = capture
     Self.running = self
-    preview.videoLayer.session = capture.session
-    preview.isHidden = false
-    webView?.setTransparent(true)
     await setRegion(region.map { $0.isEmpty ? .paused : .rect($0) } ?? .full)
   }
 
@@ -66,22 +77,36 @@ import WebKit
     self.capture = nil
     if Self.running === self { Self.running = nil }
     await capture.stop()
+    tearDownPreview()
+    if notify { emit("camera.stopped", [:]) }
+  }
+
+  private func tearDownPreview() {
     preview.videoLayer.session = nil
     preview.isHidden = true
     webView?.setTransparent(false)
-    if notify { emit("camera.stopped", [:]) }
   }
 
   func setRegion(_ region: Region) async {
     self.region = region
     guard let capture else { return }
+    let unit = CGRect(x: 0, y: 0, width: 1, height: 1)
     let interest: CGRect? = switch region {
-    case .full: CGRect(x: 0, y: 0, width: 1, height: 1)
+    case .full: unit
     case .paused: nil
     // CSS px == points: the web view and the preview share the same frame.
-    case let .rect(rect): preview.videoLayer.metadataOutputRectConverted(fromLayerRect: rect)
+    case let .rect(rect): Self.validInterest(preview.videoLayer.metadataOutputRectConverted(fromLayerRect: rect), within: unit)
     }
     await capture.setRectOfInterest(interest)
+  }
+
+  /// AVFoundation throws (crashes) on a non-finite or out-of-range `rectOfInterest`. Before the
+  /// preview has been laid out the conversion yields NaN, so fall back to the whole frame then.
+  private static func validInterest(_ rect: CGRect, within unit: CGRect) -> CGRect? {
+    let finite = [rect.origin.x, rect.origin.y, rect.width, rect.height].allSatisfy(\.isFinite)
+    guard finite else { return unit }
+    let clipped = rect.standardized.intersection(unit)
+    return clipped.isNull || clipped.isEmpty ? nil : clipped
   }
 
   func capturePhoto(quality: Double) async throws -> [String: Any] {
@@ -178,8 +203,8 @@ nonisolated final class CaptureSession: NSObject, @unchecked Sendable {
     try await onQueue { [self] in
       session.beginConfiguration()
       defer { session.commitConfiguration() }
-      session.sessionPreset = .photo
-      try useCamera(facing)
+      if session.sessionPreset != .photo { session.sessionPreset = .photo }
+      if input?.device.position != facing { try useCamera(facing) }
       if session.outputs.isEmpty {
         guard session.canAddOutput(photoOutput), session.canAddOutput(metadataOutput) else {
           throw CameraController.Failure.failed("Can't configure the camera")
@@ -191,7 +216,8 @@ nonisolated final class CaptureSession: NSObject, @unchecked Sendable {
       metadataOutput.metadataObjectTypes = detect.filter(metadataOutput.availableMetadataObjectTypes.contains)
       lockPortrait()
     }
-    try await onQueue { [self] in session.startRunning() }
+    // A running session keeps running; backgrounding only interrupts it and iOS resumes it.
+    try await onQueue { [self] in if !session.isRunning { session.startRunning() } }
   }
 
   func stop() async {

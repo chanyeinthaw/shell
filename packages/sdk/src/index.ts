@@ -173,7 +173,7 @@ const listeners = new Map<keyof SnailEvents, Set<(payload: never) => void>>()
 
 window.__snail = {
   emit(event, payload) {
-    // Internal: the host stopped the camera itself (backgrounded, closed, another app took it).
+    // Internal: the host stopped the camera itself (app closed, or another app took the camera).
     if (event === "camera.stopped") return cameraStopped()
     listeners.get(event as keyof SnailEvents)?.forEach((cb) => cb(payload as never))
   },

@@ -24,6 +24,8 @@ struct SnailApp: App {
   let registry = Registry()
   var active: MiniAppSession?
   var error: String?
+  /// Non-error feedback, e.g. update results.
+  var notice: String?
 
   /// Opens `appID` at `path`. If it's already on screen, the app gets an `open` event instead of a reload.
   func open(_ appID: String, path: String = "/") {
