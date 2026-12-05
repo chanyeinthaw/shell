@@ -82,7 +82,14 @@ struct HomeView: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .topBarLeading) {
-          NavigationLink { ProfileView() } label: { Avatar() }
+          NavigationLink { ProfileView() } label: {
+            Avatar().overlay(alignment: .topTrailing) {
+              if model.dataSyncError != nil {
+                Circle().fill(.red).frame(width: 10, height: 10).overlay(Circle().stroke(.background, lineWidth: 2))
+                  .accessibilityLabel("Sync failed")
+              }
+            }
+          }
         }
         .hidingSharedBackground()
         ToolbarItem(placement: .principal) {
@@ -108,12 +115,12 @@ struct HomeView: View {
       } message: { id in
         Text(model.registry.failures[id]?.reason ?? "")
       }
-      .confirmationDialog(
+      .alert(
         "Remove \(removing?.manifest.name ?? "app")?",
         isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } },
-        titleVisibility: .visible,
         presenting: removing
       ) { app in
+        Button("Cancel", role: .cancel) {}
         Button("Remove", role: .destructive) { Task { await model.remove(app) } }
       } message: { _ in
         Text("Its data is deleted too.")

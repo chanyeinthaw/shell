@@ -75,7 +75,17 @@ import WebKit
     config.userContentController.addScriptMessageHandler(NativeBridge(session: self), contentWorld: .page, name: "shell")
     webView.navigationDelegate = self
     webView.uiDelegate = self
+    // WebKit's back swipe covers in-app history; at the first page, the same edge swipe returns home.
+    let edgeSwipe = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(swipedFromEdge))
+    edgeSwipe.edges = .left
+    edgeSwipe.delegate = self
+    webView.addGestureRecognizer(edgeSwipe)
     load(path: path)
+  }
+
+  @objc private func swipedFromEdge(_ gesture: UIScreenEdgePanGestureRecognizer) {
+    guard gesture.state == .ended, AppModel.shared.active === self else { return }
+    if gesture.translation(in: webView).x > 80 || gesture.velocity(in: webView).x > 500 { AppModel.shared.dismiss() }
   }
 
   func load(path: String) {
@@ -182,4 +192,13 @@ extension WKWebView {
     }
     object_setClass(content, subclass)
   }
+}
+
+extension MiniAppSession: UIGestureRecognizerDelegate {
+  /// Only the first page swipes home; deeper pages leave the edge to WebKit's back gesture.
+  func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+    gesture is UIScreenEdgePanGestureRecognizer ? !webView.canGoBack : true
+  }
+
+  func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }

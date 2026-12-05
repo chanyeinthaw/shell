@@ -133,6 +133,12 @@ nonisolated struct DocumentSyncStatus: Encodable {
   let error: String?
 }
 
+/// Outcome of one sync drain, reported to Shell's UI.
+enum DocumentSyncActivity {
+  case started, succeeded, cancelled
+  case failed(String)
+}
+
 nonisolated struct DocumentSyncFailure: Encodable {
   let batch: DocumentBatch
   let reason: String

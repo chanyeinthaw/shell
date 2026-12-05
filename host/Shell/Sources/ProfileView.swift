@@ -24,6 +24,14 @@ struct ProfileView: View {
   @State private var updates: [(InstalledApp, Manifest)]?
   @State private var checking = false
 
+  private var syncDetail: String {
+    if model.dataSyncing { return "Syncing…" }
+    if model.dataSyncError != nil { return "Retry" }
+    guard let last = model.lastDataSync else { return "Not synced" }
+    if Date.now.timeIntervalSince(last) < 60 { return "Just now" }
+    return last.formatted(.relative(presentation: .named))
+  }
+
   private var version: String {
     let info = Bundle.main.infoDictionary
     return "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
@@ -44,8 +52,22 @@ struct ProfileView: View {
         }
         .profileSection(first: true)
 
-        ProfileRow(title: "Storage", systemImage: "internaldrive", detail: nil) { StorageView() }
-          .profileSection()
+        Group {
+          ProfileButtonRow(title: "Sync", systemImage: "arrow.triangle.2.circlepath", detail: syncDetail) {
+            Task { await model.syncAll() }
+          }
+          .disabled(model.dataSyncing)
+          if let error = model.dataSyncError, !model.dataSyncing {
+            Text(error)
+              .font(.footnote)
+              .foregroundStyle(.red)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .padding(.horizontal, 20)
+              .padding(.bottom, 8)
+          }
+          ProfileRow(title: "Storage", systemImage: "internaldrive", detail: nil) { StorageView() }
+        }
+        .profileSection()
 
         Group {
           RowContent(title: "Version", systemImage: "info.circle", detail: version, chevron: false, color: .primary)
@@ -65,7 +87,8 @@ struct ProfileView: View {
     }
     .navigationBarTitleDisplayMode(.inline)
     .task { await checkUpdates() }
-    .confirmationDialog("Sign out of Shell?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
+    .alert("Sign out of Shell?", isPresented: $confirmingSignOut) {
+      Button("Cancel", role: .cancel) {}
       Button("Sign Out", role: .destructive) { Task { await model.signOut() } }
     } message: {
       Text("Your apps stay in your account and come back when you sign in again.")
@@ -163,7 +186,7 @@ private struct InstalledAppsView: View {
         }
         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
         .alignmentGuide(.listRowSeparatorLeading) { _ in 64 }
-        .swipeActions { Button("Remove", role: .destructive) { removing = app } }
+        .swipeActions { Button("Remove", systemImage: "trash", role: .destructive) { removing = app }.tint(.red) }
         .contextMenu { Button("Remove", systemImage: "trash", role: .destructive) { removing = app } }
       }
     }
@@ -172,8 +195,9 @@ private struct InstalledAppsView: View {
       if apps.isEmpty { ContentUnavailableView("No Apps", systemImage: "square.dashed") }
     }
     .navigationBarTitleDisplayMode(.inline)
-    .confirmationDialog("Remove this app?", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, titleVisibility: .visible, presenting: removing) { app in
-      Button("Remove \(app.manifest.name)", role: .destructive) { Task { await model.remove(app) } }
+    .alert("Remove \(removing?.manifest.name ?? "app")?", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, presenting: removing) { app in
+      Button("Cancel", role: .cancel) {}
+      Button("Remove", role: .destructive) { Task { await model.remove(app) } }
     } message: { _ in
       Text("Its data is deleted too.")
     }
@@ -230,7 +254,8 @@ private struct StorageView: View {
     .listStyle(.plain)
     .id(revision)
     .navigationBarTitleDisplayMode(.inline)
-    .confirmationDialog("Clear this app's data?", isPresented: Binding { clearing != nil } set: { if !$0 { clearing = nil } }, titleVisibility: .visible, presenting: clearing) { app in
+    .alert("Clear this app's data?", isPresented: Binding { clearing != nil } set: { if !$0 { clearing = nil } }, presenting: clearing) { app in
+      Button("Cancel", role: .cancel) {}
       Button("Clear Data", role: .destructive) {
         Task {
           await registry.clearData(app)

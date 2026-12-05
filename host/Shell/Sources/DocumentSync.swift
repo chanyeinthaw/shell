@@ -7,6 +7,8 @@ import Network
   let database: DocumentDatabase
   var onChange: (String, String) -> Void = { _, _ in }
   var onStatus: (String, DocumentSyncStatus) -> Void = { _, _ in }
+  /// Account-wide drain progress for Shell's own UI. Every drain reports `.started`, then one outcome.
+  var onActivity: (DocumentSyncActivity) -> Void = { _ in }
   private let identity: Identity
   private let monitor = NWPathMonitor()
   private var ticker: Task<Void, Never>?
@@ -84,6 +86,7 @@ import Network
     dirty = true
     if let inFlight { return try await inFlight.value }
     let task = Task { [self] in
+      onActivity(.started)
       defer {
         inFlight = nil
         if let apps = try? database.apps() { for app in apps { publishStatus(app: app) } }
@@ -107,8 +110,14 @@ import Network
           }
         } while dirty
         lastError = nil
+        onActivity(.succeeded)
       } catch {
-        if !Task.isCancelled { lastError = error.localizedDescription }
+        if Task.isCancelled || error is CancellationError {
+          onActivity(.cancelled)
+        } else {
+          lastError = error.localizedDescription
+          onActivity(.failed(error.localizedDescription))
+        }
         throw error
       }
     }

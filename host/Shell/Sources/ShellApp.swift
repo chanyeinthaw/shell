@@ -55,6 +55,10 @@ struct ShellApp: App {
   private var foreground = true
   @ObservationIgnored private var documentSync: DocumentSync?
   var error: String?
+  /// App-data sync, shown on the profile page and as a badge on the home avatar.
+  private(set) var dataSyncing = false
+  private(set) var lastDataSync: Date?
+  private(set) var dataSyncError: String?
 
   init() {
     let identity = Identity()
@@ -143,6 +147,9 @@ struct ShellApp: App {
       for id in Array(sessions.keys) { close(id) }
       documentSync?.stop()
       documentSync = nil
+      dataSyncing = false
+      lastDataSync = nil
+      dataSyncError = nil
       registry = Registry()
       connectRegistry()
     } catch { self.error = error.localizedDescription }
@@ -155,6 +162,20 @@ struct ShellApp: App {
     let engine = try DocumentSync(accountID: accountID, identity: identity)
     engine.onChange = { [weak self] app, collection in self?.sessions[app]?.emit("storage.changed", ["collection": collection]) }
     engine.onStatus = { [weak self] app, status in self?.sessions[app]?.emit("storage.status", status) }
+    engine.onActivity = { [weak self] activity in
+      guard let self else { return }
+      switch activity {
+      case .started: dataSyncing = true
+      case .cancelled: dataSyncing = false
+      case .succeeded:
+        dataSyncing = false
+        lastDataSync = .now
+        dataSyncError = nil
+      case let .failed(message):
+        dataSyncing = false
+        dataSyncError = message
+      }
+    }
     documentSync = engine
     engine.setForeground(foreground)
     return engine
@@ -169,7 +190,7 @@ struct ShellApp: App {
       for app in registry.apps { try engine.register(app: app.id) }
       try await engine.sync()
     } catch is CancellationError {
-    } catch { self.error = "Couldn't sync app data: \(error.localizedDescription)" }
+    } catch { dataSyncError = error.localizedDescription }
   }
 
   /// Merge local installs into the account, then reinstall missing apps from their manifest URLs.
