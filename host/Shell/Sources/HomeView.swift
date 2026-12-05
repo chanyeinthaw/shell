@@ -45,7 +45,9 @@ struct HomeView: View {
             .buttonStyle(.plain)
           }
           // New installs show as tiles from the moment they start, like the Home Screen.
-          ForEach(pendingIDs, id: \.self) { id in
+          // Keyed apart from installed apps: an app moves between the two lists within a frame when its
+          // install finishes, and a shared ID across sibling ForEach makes the lazy grid keep the stale cell.
+          ForEach(pendingIDs, id: \.pendingKey) { id in
             let activity = model.registry.activities[id]
             let failure = model.registry.failures[id]
             Button { tap(id) } label: {
@@ -82,17 +84,14 @@ struct HomeView: View {
       .navigationTitle("Apps")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
-        ToolbarItem(placement: .principal) { Color.clear }
-        ToolbarItem(placement: .topBarLeading) { BrandTitle() }
-          .hidingSharedBackground()
-        ToolbarItem(placement: .topBarTrailing) {
-          Menu("Account", systemImage: "person.crop.circle") {
-            Button("Sync Apps", systemImage: "arrow.triangle.2.circlepath") { Task { await model.restoreLibrary() } }
-              .disabled(model.syncingLibrary)
-            Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right") { Task { await model.signOut() } }
-          }
+        ToolbarItem(placement: .topBarLeading) {
+          NavigationLink { ProfileView() } label: { Avatar() }
         }
-        ToolbarItem(placement: .primaryAction) {
+        .hidingSharedBackground()
+        ToolbarItem(placement: .principal) {
+          Text("Apps").font(.headline)
+        }
+        ToolbarItem(placement: .topBarTrailing) {
           Button("Add App", systemImage: "plus") { adding = true }
         }
       }
@@ -121,9 +120,6 @@ struct HomeView: View {
         Button("Remove", role: .destructive) { Task { await model.remove(app) } }
       } message: { _ in
         Text("Its data is deleted too.")
-      }
-      .alert(model.notice ?? "", isPresented: Binding { model.notice != nil } set: { if !$0 { model.notice = nil } }) {
-        Button("OK") {}
       }
       .alert("Error", isPresented: Binding { model.error != nil } set: { if !$0 { model.error = nil } }) {
         Button("OK") {}
@@ -158,11 +154,8 @@ struct HomeView: View {
   private func update(_ app: InstalledApp) async {
     guard model.registry.activities[app.id] == nil else { return }
     do {
-      if try await model.registry.update(app) {
-        model.notice = "\(app.manifest.name) updated to \(model.registry.app(app.id)?.manifest.version ?? "the latest version")"
-      } else {
-        model.notice = "\(app.manifest.name) is up to date"
-      }
+      // Progress shows on the tile; no confirmation either way.
+      _ = try await model.registry.update(app)
     } catch is CancellationError {
     } catch where model.registry.failures[app.id] != nil {
       // Shown on the tile.
@@ -187,22 +180,8 @@ struct HomeView: View {
 }
 
 /// Shell glyph + "Apps", leading in the bar.
-private struct BrandTitle: View {
-  var body: some View {
-    HStack(spacing: 8) {
-      Image("Shell")
-        .resizable()
-        .scaledToFit()
-        .frame(height: 22)
-        .accessibilityHidden(true)
-      Text("Apps").font(.title2.bold())
-    }
-    .fixedSize()
-  }
-}
-
 private extension ToolbarContent {
-  /// iOS 26 puts toolbar items on a glass capsule; the title shouldn't have one.
+  /// iOS 26 puts toolbar items on a glass capsule; the avatar is already its own circle.
   @ToolbarContentBuilder func hidingSharedBackground() -> some ToolbarContent {
     if #available(iOS 26, *) {
       sharedBackgroundVisibility(.hidden)
@@ -235,6 +214,11 @@ enum TileIcon {
 /// Icon + name, with the Home Screen's install states: a dimmed icon with a progress pie while
 /// waiting, downloading or installing, and a badge when an install or update failed.
 /// The context menu hangs off the icon alone so the long-press preview is just the icon.
+private extension String {
+  /// Grid identity for a tile still downloading, distinct from the same app's installed tile.
+  var pendingKey: String { "pending:\(self)" }
+}
+
 private struct AppTile<Menu: View>: View {
   let name: String
   let icon: TileIcon
@@ -311,8 +295,9 @@ private struct AppTile<Menu: View>: View {
 
 /// The Home Screen's download indicator: a ring with a pie that fills with progress. It only
 /// animates when progress changes; waiting is a static empty ring and installing a full pie.
-private struct ProgressPie: View {
+struct ProgressPie: View {
   let phase: Registry.Phase
+  var size: CGFloat = 26
 
   private var fraction: Double {
     switch phase {
@@ -324,10 +309,10 @@ private struct ProgressPie: View {
 
   var body: some View {
     ZStack {
-      Circle().stroke(.white.opacity(0.9), lineWidth: 2)
-      PieSlice(fraction: fraction).fill(.white.opacity(0.9)).padding(4)
+      Circle().stroke(.white.opacity(0.9), lineWidth: size / 13)
+      PieSlice(fraction: fraction).fill(.white.opacity(0.9)).padding(size / 6.5)
     }
-    .frame(width: 26, height: 26)
+    .frame(width: size, height: size)
     .animation(.linear(duration: 0.2), value: fraction)
     .accessibilityLabel(phase == .waiting ? "Waiting" : "\(Int(fraction * 100)) percent")
   }

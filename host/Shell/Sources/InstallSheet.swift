@@ -1,207 +1,257 @@
 import SwiftUI
 
-/// Sheet behind the home screen's + button. Typing or pasting a manifest URL previews the app
-/// (icon, name, version, install state). Install closes the sheet and the download continues on the
-/// app's home screen tile, like the App Store; Open opens an app that's already up to date.
+/// Sheet behind the home screen's + button, in two steps:
+/// 1. Enter or paste a manifest URL, then Next fetches the manifest.
+/// 2. The app's details with Install / Update / Open. Progress shows here while the sheet stays
+///    open; closing it leaves the download running on the app's home screen tile.
 struct InstallSheet: View {
   /// Called with the app to open. The presenter opens it after the sheet is gone,
   /// since a full-screen cover can't present while the sheet is dismissing.
   let onFinish: (String) -> Void
 
-  @Environment(AppModel.self) private var model
   @Environment(\.dismiss) private var dismiss
-  @State private var text = ""
-  @State private var preview = Preview.idle
-  @FocusState private var focused: Bool
+  @State private var found: Found?
 
-  enum Preview: Equatable {
-    case idle
-    case loading
-    case loaded(Manifest, URL)
-    case failed(String)
+  struct Found: Hashable {
+    var manifest: Manifest
+    var manifestURL: URL
   }
+
+  var body: some View {
+    VStack(spacing: 0) {
+      HStack {
+        if found != nil {
+          CircleButton(title: "Back", systemImage: "chevron.left") { found = nil }
+        }
+        Spacer()
+        CircleButton(title: "Close", systemImage: "xmark") { dismiss() }
+      }
+      .padding(.horizontal, 20)
+      .padding(.top, 20)
+      .frame(height: 52, alignment: .bottom)
+
+      Group {
+        if let found {
+          AppStep(manifest: found.manifest, manifestURL: found.manifestURL) { id in
+            onFinish(id)
+            dismiss()
+          }
+          .transition(.move(edge: .trailing).combined(with: .opacity))
+        } else {
+          URLStep { found = $0 }
+            .transition(.move(edge: .leading).combined(with: .opacity))
+        }
+      }
+      .frame(maxHeight: .infinity)
+    }
+    .animation(.snappy, value: found)
+    .presentationDetents([.medium])
+    .presentationDragIndicator(.visible)
+    .presentationCornerRadius(32)
+  }
+}
+
+// MARK: - Step 1: URL
+
+private struct URLStep: View {
+  let onFound: (InstallSheet.Found) -> Void
+
+  @State private var text = ""
+  @State private var loading = false
+  @State private var error: String?
+  @FocusState private var focused: Bool
 
   private var url: URL? {
     URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { $0.scheme?.hasPrefix("http") == true ? $0 : nil }
   }
 
-  private var error: String? {
-    if case let .failed(message) = preview { return message }
-    return nil
-  }
-
   var body: some View {
-    VStack(spacing: 20) {
-      HStack {
-        Text("Add App").font(.title2.bold())
-        Spacer()
-        Button("Close", systemImage: "xmark") { dismiss() }
-          .labelStyle(.iconOnly)
-          .font(.body.weight(.semibold))
-          .foregroundStyle(.secondary)
-          .frame(width: 32, height: 32)
-          .background(Color(.tertiarySystemFill), in: .circle)
-      }
+    VStack(alignment: .leading, spacing: 16) {
+      Text("Add App").font(.title2.bold())
 
-      field
-
-      if case let .loaded(manifest, manifestURL) = preview {
-        PreviewCard(manifest: manifest, manifestURL: manifestURL, installed: model.registry.app(manifest.id))
-          .transition(.opacity.combined(with: .scale(scale: 0.97)))
+      HStack(spacing: 10) {
+        Image(systemName: "link").foregroundStyle(.secondary)
+        TextField("Manifest URL", text: $text)
+          .keyboardType(.URL)
+          .textContentType(.URL)
+          .textInputAutocapitalization(.never)
+          .autocorrectionDisabled()
+          .submitLabel(.next)
+          .focused($focused)
+          .onSubmit { Task { await next() } }
+        if text.isEmpty {
+          PasteButton(payloadType: String.self) { text = $0.first ?? "" }
+            .labelStyle(.iconOnly)
+            .buttonBorderShape(.capsule)
+        } else {
+          Button("Clear", systemImage: "xmark.circle.fill") { text = "" }
+            .labelStyle(.iconOnly)
+            .foregroundStyle(.tertiary)
+        }
       }
+      .padding(.horizontal, 16)
+      .frame(height: 56)
+      .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 16, style: .continuous))
 
       if let error {
         Label(error, systemImage: "exclamationmark.circle.fill")
           .font(.footnote)
           .foregroundStyle(.red)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .transition(.opacity)
       }
 
       Spacer(minLength: 0)
 
-      actionButton
+      PrimaryButton(title: "Next", busy: loading, enabled: url != nil) { Task { await next() } }
     }
-    .padding(24)
-    .animation(.snappy, value: preview)
-    .presentationDetents([.height(isLoaded ? 380 : 280)])
-    .presentationDragIndicator(.visible)
-    .presentationCornerRadius(32)
+    .padding(.horizontal, 24)
+    .padding(.bottom, 24)
+    .animation(.snappy, value: error)
+    .onChange(of: text) { error = nil }
     .onAppear { focused = true }
-    .task(id: url) { await load() }
   }
 
-  private var isLoaded: Bool {
-    if case .loaded = preview { true } else { false }
-  }
-
-  private var field: some View {
-    HStack(spacing: 10) {
-      Image(systemName: "link").foregroundStyle(.secondary)
-      TextField("Manifest URL", text: $text)
-        .keyboardType(.URL)
-        .textContentType(.URL)
-        .textInputAutocapitalization(.never)
-        .autocorrectionDisabled()
-        .submitLabel(.go)
-        .focused($focused)
-        .onSubmit { Task { await install() } }
-      if preview == .loading {
-        ProgressView()
-      } else if text.isEmpty {
-        PasteButton(payloadType: String.self) { text = $0.first ?? "" }
-          .labelStyle(.iconOnly)
-          .buttonBorderShape(.capsule)
-      } else {
-        Button("Clear", systemImage: "xmark.circle.fill") { text = "" }
-          .labelStyle(.iconOnly)
-          .foregroundStyle(.tertiary)
-      }
-    }
-    .padding(.horizontal, 16)
-    .frame(height: 56)
-    .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 16, style: .continuous))
-  }
-
-  private var actionButton: some View {
-    let label: String
-    var enabled = true
-    switch preview {
-    case let .loaded(manifest, _):
-      label = switch model.registry.app(manifest.id) {
-      case nil: "Install"
-      case let app? where manifest.version.compare(app.manifest.version, options: .numeric) == .orderedDescending: "Update"
-      case _?: "Open"
-      }
-    default:
-      label = "Install"
-      enabled = false
-    }
-
-    return Button { Task { await install() } } label: {
-      Text(label)
-      .font(.headline)
-      .frame(maxWidth: .infinity, minHeight: 56)
-      .foregroundStyle(Color(.systemBackground))
-      .background(Color.primary.opacity(enabled ? 1 : 0.25), in: .capsule)
-    }
-    .disabled(!enabled)
-  }
-
-  /// Debounced manifest fetch; `.task(id:)` cancels it when the URL changes.
-  private func load() async {
-    guard let url else { return preview = .idle }
-    preview = .loading
+  private func next() async {
+    guard let url, !loading else { return }
+    loading = true
+    defer { loading = false }
     do {
-      try await Task.sleep(for: .milliseconds(350))
-      preview = .loaded(try await Registry.fetchManifest(url), url)
-    } catch is CancellationError {
+      onFound(.init(manifest: try await Registry.fetchManifest(url), manifestURL: url))
     } catch {
-      preview = .failed(error.localizedDescription)
+      self.error = error.localizedDescription
     }
-  }
-
-  private func install() async {
-    guard case let .loaded(manifest, manifestURL) = preview else { return }
-    if let app = model.registry.app(manifest.id), manifest.version.compare(app.manifest.version, options: .numeric) != .orderedDescending {
-      onFinish(app.id)
-      return dismiss()
-    }
-    // Progress, cancel and failures show on the tile; the task outlives the sheet.
-    let registry = model.registry
-    Task { _ = try? await registry.install(manifest, from: manifestURL) }
-    dismiss()
   }
 }
 
-private struct PreviewCard: View {
+// MARK: - Step 2: app details
+
+private struct AppStep: View {
   let manifest: Manifest
   let manifestURL: URL
-  let installed: InstalledApp?
+  let onOpen: (String) -> Void
 
-  /// Release folders ship the icon next to manifest.json, so the path resolves against the manifest URL.
+  @Environment(AppModel.self) private var model
+
+  private var registry: Registry { model.registry }
+  private var phase: Registry.Phase? { registry.activities[manifest.id]?.phase }
+  private var failure: String? { registry.failures[manifest.id]?.reason }
+  private var installed: InstalledApp? { registry.app(manifest.id) }
+  private var isNewer: Bool {
+    guard let installed else { return true }
+    return manifest.version.compare(installed.manifest.version, options: .numeric) == .orderedDescending
+  }
+
   private var iconURL: URL? {
     manifest.icon.flatMap { URL(string: $0, relativeTo: manifestURL)?.absoluteURL }
   }
 
-  private var status: String? {
-    guard let installed else { return nil }
-    return switch manifest.version.compare(installed.manifest.version, options: .numeric) {
-    case .orderedDescending: "\(installed.manifest.version) → \(manifest.version)"
-    case .orderedSame: "Installed"
-    case .orderedAscending: "Installed \(installed.manifest.version)"
-    }
-  }
-
   var body: some View {
-    HStack(spacing: 14) {
-      AsyncImage(url: iconURL) { image in
-        image.resizable().scaledToFill()
-      } placeholder: {
-        Color(.tertiarySystemFill)
-      }
-      .appIconShape(size: 56, border: manifest.iconBorder ?? false)
+    VStack(spacing: 0) {
+      Spacer(minLength: 0)
 
-      VStack(alignment: .leading, spacing: 3) {
-        Text(manifest.name).font(.headline)
-        Text("\(manifest.version) · \(manifestURL.host() ?? manifest.id)")
-          .font(.subheadline)
-          .foregroundStyle(.secondary)
-          .lineLimit(1)
+      ZStack {
+        AsyncImage(url: iconURL) { $0.resizable().scaledToFill() } placeholder: { Color(.tertiarySystemFill) }
+          .appIconShape(size: 96, border: manifest.iconBorder ?? false)
+        if let phase {
+          Squircle().fill(.black.opacity(0.45)).frame(width: 96, height: 96)
+          ProgressPie(phase: phase, size: 36)
+        }
+      }
+      .animation(.snappy, value: phase)
+
+      Text(manifest.name).font(.title2.bold()).padding(.top, 16)
+      Text(details)
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+        .padding(.top, 4)
+
+      if let failure {
+        Label(failure, systemImage: "exclamationmark.circle.fill")
+          .font(.footnote)
+          .foregroundStyle(.red)
+          .multilineTextAlignment(.center)
+          .padding(.top, 12)
       }
 
       Spacer(minLength: 0)
 
-      if let status {
-        Text(status)
-          .font(.caption.weight(.semibold))
-          .foregroundStyle(.secondary)
-          .padding(.horizontal, 10)
-          .padding(.vertical, 5)
-          .background(Color(.tertiarySystemFill), in: .capsule)
+      action
+    }
+    .padding(.horizontal, 24)
+    .padding(.bottom, 24)
+    .animation(.snappy, value: failure)
+  }
+
+  /// "1.2.0 · example.com", or the version change for an update.
+  private var details: String {
+    let host = manifestURL.host() ?? manifest.id
+    guard let installed, isNewer else { return "\(manifest.version) · \(host)" }
+    return "\(installed.manifest.version) → \(manifest.version) · \(host)"
+  }
+
+  @ViewBuilder private var action: some View {
+    if let phase {
+      PrimaryButton(title: progressTitle(phase), busy: false, enabled: false) {}
+    } else if installed != nil, !isNewer {
+      PrimaryButton(title: "Open", busy: false, enabled: true) { onOpen(manifest.id) }
+    } else {
+      PrimaryButton(title: failure == nil ? (installed == nil ? "Install" : "Update") : "Try Again", busy: false, enabled: true) {
+        let registry = registry
+        let manifest = manifest
+        let manifestURL = manifestURL
+        // Outlives the sheet: closing it leaves the download on the home screen tile.
+        Task { _ = try? await registry.install(manifest, from: manifestURL) }
       }
     }
-    .padding(14)
-    .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 20, style: .continuous))
+  }
+
+  private func progressTitle(_ phase: Registry.Phase) -> String {
+    switch phase {
+    case .waiting: "Waiting…"
+    case let .downloading(fraction?): "Downloading \(Int(fraction * 100))%"
+    case .downloading(nil): "Downloading…"
+    case .installing: "Installing…"
+    }
+  }
+}
+
+// MARK: - Shared
+
+/// Small round icon button for the sheet's top corners.
+private struct CircleButton: View {
+  let title: String
+  let systemImage: String
+  let action: () -> Void
+
+  var body: some View {
+    Button(title, systemImage: systemImage, action: action)
+      .labelStyle(.iconOnly)
+      .font(.body.weight(.semibold))
+      .foregroundStyle(.secondary)
+      .frame(width: 32, height: 32)
+      .background(Color(.tertiarySystemFill), in: .circle)
+  }
+}
+
+/// Full-width capsule in the label color, like the other primary actions in Shell.
+private struct PrimaryButton: View {
+  let title: String
+  let busy: Bool
+  let enabled: Bool
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      ZStack {
+        Text(title).opacity(busy ? 0 : 1)
+        if busy { ProgressView().tint(Color(.systemBackground)) }
+      }
+      .font(.headline)
+      .monospacedDigit()
+      .frame(maxWidth: .infinity, minHeight: 56)
+      .foregroundStyle(Color(.systemBackground))
+      .background(Color.primary.opacity(enabled || busy ? 1 : 0.25), in: .capsule)
+    }
+    .disabled(!enabled || busy)
   }
 }

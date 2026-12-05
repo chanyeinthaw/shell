@@ -138,6 +138,33 @@ nonisolated enum InstallError: LocalizedError {
     try commit(staged: dir, manifest: manifest, manifestURL: nil, sha256: sha)
   }
 
+  /// Bytes used by the app's unpacked bundle.
+  func bundleSize(_ app: InstalledApp) -> Int64 { Self.directorySize(bundleDir(for: app.id)) }
+
+  /// Bytes used by the app's web data (local storage, IndexedDB, caches). WebKit keeps each
+  /// identified store at Library/WebKit/<host bundle id>/WebsiteDataStore/<id>.
+  func dataSize(_ app: InstalledApp) -> Int64 {
+    guard let host = Bundle.main.bundleIdentifier else { return 0 }
+    return Self.directorySize(URL.libraryDirectory.appending(path: "WebKit/\(host)/WebsiteDataStore/\(app.dataStoreID.uuidString.lowercased())"))
+  }
+
+  /// Deletes the app's web data and Keychain items but keeps it installed.
+  func clearData(_ app: InstalledApp) async {
+    onAppWillChange?(app.id)
+    await WKWebsiteDataStore(forIdentifier: app.dataStoreID)
+      .removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
+    Keychain.delete(service: "shell.\(app.dataStoreID.uuidString).\(app.id)", key: nil)
+  }
+
+  private nonisolated static func directorySize(_ url: URL) -> Int64 {
+    let files = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.totalFileAllocatedSizeKey])
+    var total: Int64 = 0
+    while let file = files?.nextObject() as? URL {
+      total += Int64((try? file.resourceValues(forKeys: [.totalFileAllocatedSizeKey]).totalFileAllocatedSize) ?? 0)
+    }
+    return total
+  }
+
   func uninstall(_ app: InstalledApp) async {
     onAppWillChange?(app.id)
     try? FileManager.default.removeItem(at: bundleDir(for: app.id))

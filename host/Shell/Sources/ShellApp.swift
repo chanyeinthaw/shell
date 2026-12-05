@@ -5,6 +5,14 @@ import UserNotifications
 
 @main
 struct ShellApp: App {
+  /// Debug builds launched with `-ShellSkipSignIn` open home as a guest, for simulator screenshots
+  /// (the simulator can't complete a passkey sign-in).
+  #if DEBUG
+  static let skipSignIn = ProcessInfo.processInfo.arguments.contains("-ShellSkipSignIn")
+  #else
+  static let skipSignIn = false
+  #endif
+
   @UIApplicationDelegateAdaptor private var delegate: AppDelegate
   @State private var model = AppModel.shared
   @Environment(\.scenePhase) private var scenePhase
@@ -12,7 +20,7 @@ struct ShellApp: App {
   var body: some Scene {
     WindowGroup {
       Group {
-        if model.identity.user == nil {
+        if model.identity.user == nil && !Self.skipSignIn {
           SignInView()
         } else {
           HomeView()
@@ -28,6 +36,8 @@ struct ShellApp: App {
       .onChange(of: scenePhase) {
         guard scenePhase != .inactive else { return }
         model.setForeground(scenePhase == .active)
+        // Keeps the library in step with other installations without a manual sync.
+        if scenePhase == .active { Task { await model.restoreLibrary() } }
       }
     }
   }
@@ -44,8 +54,6 @@ struct ShellApp: App {
   var active: MiniAppSession?
   private var foreground = true
   var error: String?
-  /// Non-error feedback, e.g. update results.
-  var notice: String?
 
   init() {
     let identity = Identity()
