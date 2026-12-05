@@ -20,12 +20,16 @@ packages:
   ZIPFoundation:
     url: https://github.com/weichsel/ZIPFoundation
     from: 0.9.19
+  sherpa-onnx:
+    url: https://github.com/k2-fsa/sherpa-onnx.git
+    revision: 99ddefaa92129858b80a71a426903dd4215c83fa
 targets:
   Shell:
     type: application
     platform: iOS
     sources:
       - path: Shell/Sources
+      - path: Shared/ShellActivityAttributes.swift
       - path: Shell/Assets.xcassets
       # Served to mini apps at /_shell/*
       - path: Shell/Runtime
@@ -38,6 +42,10 @@ targets:
     dependencies:
       - package: ZIPFoundation
       - package: GRDB
+      - package: sherpa-onnx
+        product: sherpa-onnx
+      - target: ShellWidgets
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.chan.shell
@@ -50,6 +58,8 @@ targets:
       path: Shell/Info.plist
       properties:
         CFBundleDisplayName: Shell
+        NSSupportsLiveActivities: true
+        UIBackgroundModes: [audio]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSCameraUsageDescription: Mini apps can use the camera.
@@ -59,3 +69,26 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: dev.chan.shell
             CFBundleURLSchemes: [shell]
+  ShellWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShellWidgets
+      - path: Shared/ShellActivityAttributes.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.chan.shell.widgets
+        INFOPLIST_FILE: ShellWidgets/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    info:
+      path: ShellWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Shell Activities
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension

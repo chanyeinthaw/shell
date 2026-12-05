@@ -41,5 +41,6 @@ nonisolated struct InstalledApp: Codable, Hashable, Identifiable, Sendable {
 
 /// Bridge version reported to apps and compared against `minHostApi`; older hosts refuse newer apps.
 /// 4: local document storage and sync.
+/// 5: atomic `storage.batch` with revisions, speech (`speech.*`, `speech.models.*`), Live Activities (`activities.*`).
 /// 1: original bridge. 2: embedded camera (`camera.*`). 3: Shell identity (`auth.user`, `auth.getToken`).
-nonisolated let hostApiVersion = 4
+nonisolated let hostApiVersion = 5

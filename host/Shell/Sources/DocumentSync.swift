@@ -102,7 +102,7 @@ import Network
               let collections = try await Task.detached { try database.apply(app: app, reply: reply) }.value
               for collection in collections { onChange(app, collection) }
               let next = try database.request(app: app)
-              if !reply.hasMore && next.mutations.isEmpty { break }
+              if !reply.hasMore && next.batches.isEmpty { break }
             }
           }
         } while dirty

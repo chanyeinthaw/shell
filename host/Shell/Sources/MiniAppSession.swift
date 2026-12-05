@@ -88,6 +88,7 @@ import WebKit
     toastTask?.cancel()
     webView.stopLoading()
     camera.tearDown()
+    SpeechController.shared.stopIfOwned(by: self)
   }
 
   /// Visibility follows both the selected app and Shell's iOS scene state.

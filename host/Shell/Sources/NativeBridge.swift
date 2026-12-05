@@ -59,7 +59,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandlerWithReply {
   private func handle(_ method: String, _ params: Params, _ session: MiniAppSession) async throws -> Any? {
     let appID = session.app.id
     switch method {
-    case "storage.get", "storage.query", "storage.insert", "storage.update", "storage.delete", "storage.sync", "storage.status", "storage.failures", "storage.discardFailure":
+    case "storage.get", "storage.query", "storage.batch", "storage.insert", "storage.update", "storage.delete", "storage.sync", "storage.status", "storage.failures", "storage.discardFailure":
       let engine = try AppModel.shared.storage()
       try engine.register(app: appID)
       let database = engine.database
@@ -72,18 +72,24 @@ final class NativeBridge: NSObject, WKScriptMessageHandlerWithReply {
         let p: DocumentQuery = try params.decode()
         let page = try await Task.detached { try database.query(app: appID, request: p) }.value
         return try Self.documentReply(page)
+      case "storage.batch":
+        let p: DocumentBatchWrite = try params.decode()
+        try await Task.detached { try database.batch(app: appID, writes: p.mutations) }.value
+        for collection in Set(p.mutations.map(\.collection)) { engine.changed(app: appID, collection: collection) }
+        return nil
       case "storage.insert", "storage.update", "storage.delete":
-        let p: DocumentWrite = try params.decode()
-        let operation: DocumentMutation.Operation = method == "storage.insert" ? .insert : method == "storage.update" ? .update : .delete
-        try await Task.detached { try database.write(app: appID, request: p, operation: operation) }.value
-        engine.changed(app: appID, collection: p.collection)
+        var p: DocumentWrite = try params.decode()
+        p.operation = method == "storage.insert" ? .insert : method == "storage.update" ? .update : .delete
+        let write = p
+        try await Task.detached { try database.batch(app: appID, writes: [write]) }.value
+        engine.changed(app: appID, collection: write.collection)
         return nil
       case "storage.sync":
         try await engine.sync()
         return nil
       case "storage.discardFailure":
         struct P: Decodable { let id: String }
-        if let collection = try database.discardFailure(app: appID, id: params.decode(P.self).id) { engine.changed(app: appID, collection: collection) }
+        for collection in try database.discardFailure(app: appID, id: params.decode(P.self).id) { engine.changed(app: appID, collection: collection) }
         return nil
       case "storage.status": return try Self.documentReply(engine.status(app: appID))
       default: return try Self.documentReply(engine.database.failures(app: appID))
@@ -256,6 +262,17 @@ final class NativeBridge: NSObject, WKScriptMessageHandlerWithReply {
       guard session.camera.isActive else { throw Failure(code: .failed, message: "Camera isn't started") }
       await session.camera.setRegion(region.map { $0.width <= 0 || $0.height <= 0 ? .paused : .rect($0.cgRect) } ?? .full)
       return nil
+
+    case "speech.voices", "speech.speak", "speech.stop",
+         "speech.queue.play", "speech.queue.pause", "speech.queue.resume", "speech.queue.stop",
+         "speech.queue.next", "speech.queue.previous", "speech.queue.state":
+      return try await handleSpeech(method, params, session)
+
+    case "speech.models.status", "speech.models.install", "speech.models.cancel", "speech.models.remove":
+      return try await handleSupertonic(method, params, session)
+
+    case "activities.start", "activities.update", "activities.end", "activities.list":
+      return try await handleActivities(method, params, session)
 
     default:
       throw Failure(code: .unavailable, message: "Unknown method \(method)")

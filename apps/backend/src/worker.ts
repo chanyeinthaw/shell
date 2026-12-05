@@ -16,7 +16,7 @@ import * as Store from './Store.ts'
 import * as Sync from './Sync.ts'
 
 const isApiError = Schema.is(ApiError)
-const maxBodyBytes = 65536
+const maxBodyBytes = 262_144
 
 const securityHeaders = {
   'Cache-Control': 'no-store',

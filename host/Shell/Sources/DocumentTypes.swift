@@ -27,24 +27,38 @@ nonisolated enum DocumentValue: Codable, Equatable, Sendable {
   }
 }
 
+/// One ordered document mutation inside an atomic batch.
 nonisolated struct DocumentMutation: Codable, Sendable {
   enum Operation: String, Codable, Sendable { case insert, update, delete }
-  let id: String
   let collection: String
   let documentId: String
   let operation: Operation
   let baseRevision: Int
+  let expectedRevision: Int?
   var value: [String: DocumentValue]?
   var set: [String: DocumentValue]?
   var unset: [String]?
 }
 
+/// The unit Shell uploads, the server applies atomically, and other devices pull without splitting.
+nonisolated struct DocumentBatch: Codable, Sendable {
+  let id: String
+  let mutations: [DocumentMutation]
+}
+
+/// One mutation supplied over the bridge. Singles are converted to batches of one.
 nonisolated struct DocumentWrite: Decodable, Sendable {
   let collection: String
   let id: String
-  let value: [String: DocumentValue]?
-  let set: [String: DocumentValue]?
-  let unset: [String]?
+  var operation: DocumentMutation.Operation?
+  var value: [String: DocumentValue]?
+  var set: [String: DocumentValue]?
+  var unset: [String]?
+  var expectedRevision: Int?
+}
+
+nonisolated struct DocumentBatchWrite: Decodable, Sendable {
+  let mutations: [DocumentWrite]
 }
 
 nonisolated struct DocumentQuery: Decodable, Sendable {
@@ -60,26 +74,51 @@ nonisolated struct DocumentQuery: Decodable, Sendable {
   enum CodingKeys: String, CodingKey { case collection, whereFilters = "where", orderBy, search, limit, cursor }
 }
 
+/// A document plus the confirmed server revision apps can use for checked writes.
+nonisolated struct DocumentEntry: Codable, Sendable {
+  let id: String
+  let value: [String: DocumentValue]
+  let revision: Int
+}
+
 nonisolated struct DocumentPage: Encodable, Sendable {
-  struct Entry: Encodable, Sendable { let id: String; let value: [String: DocumentValue] }
-  let documents: [Entry]
+  let documents: [DocumentEntry]
   let cursor: String?
 }
 
 nonisolated struct DocumentSyncRequest: Encodable, Sendable {
   let cursor: Int
-  let mutations: [DocumentMutation]
+  let batches: [DocumentBatch]
+}
+
+nonisolated struct DocumentConflict: Codable, Sendable {
+  let collection: String
+  let documentId: String
+  let reason: String
+  let expectedRevision: Int?
+  let actualRevision: Int
+  let deleted: Bool
 }
 
 nonisolated struct DocumentSyncReply: Decodable, Sendable {
-  struct Ack: Decodable, Sendable { let id: String; let status: String; let stale: Int; let seq: Int? }
-  struct Change: Decodable, Sendable {
-    let seq: Int
-    let collection: String
+  struct Ack: Decodable, Sendable {
     let id: String
-    let data: [String: DocumentValue]?
-    let revision: Int
-    let deleted: Bool
+    let status: String
+    let stale: Int
+    let seq: Int?
+    let conflict: DocumentConflict?
+  }
+  struct Change: Decodable, Sendable {
+    struct Entry: Decodable, Sendable {
+      let collection: String
+      let id: String
+      let data: [String: DocumentValue]?
+      let revision: Int
+      let deleted: Bool
+    }
+    let seq: Int
+    let batchId: String
+    let documents: [Entry]
   }
   let acks: [Ack]
   let changes: [Change]
@@ -95,8 +134,9 @@ nonisolated struct DocumentSyncStatus: Encodable {
 }
 
 nonisolated struct DocumentSyncFailure: Encodable {
-  let mutation: DocumentMutation
+  let batch: DocumentBatch
   let reason: String
+  let conflict: DocumentConflict?
 }
 
 nonisolated enum DocumentError: LocalizedError {

@@ -112,6 +112,7 @@ struct ShellApp: App {
     guard let session = sessions.removeValue(forKey: appID) else { return }
     if active?.id == appID { active = nil }
     session.tearDown()
+    Task { await ShellActivities.endAll(appID: appID) }
   }
 
   func setForeground(_ foreground: Bool) {
@@ -249,6 +250,8 @@ struct ShellApp: App {
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
   func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
     UNUserNotificationCenter.current().delegate = self
+    SpeechEngines.all["supertonic"] = SupertonicEngine()
+    Task { await ShellActivities.endStale() }
     // The Geist files mini apps get at /_shell/fonts are also used by native screens styled like @shell/ui.
     for name in ["Geist", "GeistMono"] {
       if let url = Bundle.main.resourceURL?.appending(path: "Runtime/fonts/\(name).woff2") {

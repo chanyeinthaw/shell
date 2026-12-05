@@ -40,6 +40,12 @@
 	<string>Mini apps can use the camera.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Mini apps can ask you to confirm with Face ID.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

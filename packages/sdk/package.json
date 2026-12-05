@@ -12,7 +12,13 @@
     "./http": "./src/ShellHttpClient.ts",
     "./auth/promise": "./src/auth/promise.ts",
     "./native/promise": "./src/native/promise.ts",
-    "./storage/promise": "./src/storage/promise.ts"
+    "./storage/promise": "./src/storage/promise.ts",
+    "./speech": "./src/Speech.ts",
+    "./speech/promise": "./src/speech/promise.ts",
+    "./speechModels": "./src/SpeechModels.ts",
+    "./speechModels/promise": "./src/speechModels/promise.ts",
+    "./activities": "./src/Activities.ts",
+    "./activities/promise": "./src/activities/promise.ts"
   },
   "scripts": {
     "typecheck": "effect-tsgo tsrs --noEmit"

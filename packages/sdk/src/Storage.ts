@@ -2,6 +2,7 @@ import { Context, Effect, Layer, Option, Schema, Stream } from 'effect'
 import * as Bridge from './Bridge.ts'
 import { ShellError } from './ShellError.ts'
 import { decodeReply } from './decodeReply.ts'
+import { MutationState, mutationAccess } from './storage/mutations.ts'
 
 export type JsonObject = Bridge.JsonObject
 export type Scalar = string | number | boolean | null
@@ -31,10 +32,25 @@ export interface Query<A> {
   readonly limit?: number
   readonly cursor?: string
 }
+/** A document and its confirmed server revision. Pass that revision back as `expectedRevision` for checked writes. */
+export interface Entry<A> {
+  readonly id: string
+  readonly value: A
+  readonly revision: number
+}
 export interface Page<A> {
-  readonly documents: ReadonlyArray<{ readonly id: string; readonly value: A }>
+  readonly documents: ReadonlyArray<Entry<A>>
   readonly cursor?: string
 }
+export interface WriteOptions {
+  readonly expectedRevision?: number
+}
+
+/** A schema-validated mutation description for `Database.batch`. The wire effect is evaluated when the batch is submitted. */
+export interface MutationSpec {
+  readonly wire: Effect.Effect<JsonObject, ShellError, Bridge.Bridge | MutationState>
+}
+
 export const Status = Schema.Struct({
   pending: Schema.Natural,
   failed: Schema.Natural,
@@ -42,33 +58,66 @@ export const Status = Schema.Struct({
   error: Schema.optionalKey(Schema.String),
 })
 export interface Status extends Schema.Schema.Type<typeof Status> {}
+
+export const FailureReason = Schema.Literals([
+  'revision_conflict',
+  'exists',
+  'missing_or_deleted',
+  'too_large',
+])
+export type FailureReason = typeof FailureReason.Type
+/** Which ordered mutation rejected its batch, with the server revision that made the check fail. */
+export const Conflict = Schema.Struct({
+  collection: Schema.String,
+  documentId: Schema.String,
+  reason: FailureReason,
+  expectedRevision: Schema.optionalKey(Schema.Natural),
+  actualRevision: Schema.Natural,
+  deleted: Schema.Boolean,
+})
+export interface Conflict extends Schema.Schema.Type<typeof Conflict> {}
+
+const WireMutation = Schema.Struct({
+  collection: Schema.String,
+  documentId: Schema.String,
+  operation: Schema.Literals(['insert', 'update', 'delete']),
+  baseRevision: Schema.Natural,
+  expectedRevision: Schema.optionalKey(Schema.Natural),
+  value: Schema.optionalKey(Schema.Record(Schema.String, Schema.Json)),
+  set: Schema.optionalKey(Schema.Record(Schema.String, Schema.Json)),
+  unset: Schema.optionalKey(Schema.Array(Schema.String)),
+})
 const Failure = Schema.Struct({
-  mutation: Schema.Struct({
+  batch: Schema.Struct({
     id: Schema.String,
-    collection: Schema.String,
-    documentId: Schema.String,
-    operation: Schema.Literals(['insert', 'update', 'delete']),
-    baseRevision: Schema.Natural,
-    value: Schema.optionalKey(Schema.Record(Schema.String, Schema.Json)),
-    set: Schema.optionalKey(Schema.Record(Schema.String, Schema.Json)),
-    unset: Schema.optionalKey(Schema.Array(Schema.String)),
+    mutations: Schema.Array(WireMutation),
   }),
-  reason: Schema.String,
+  reason: FailureReason,
+  conflict: Schema.optionalKey(Conflict),
 })
 export interface Failure extends Schema.Schema.Type<typeof Failure> {}
+
 export interface Collection<A> {
-  readonly get: (id: string) => Effect.Effect<Option.Option<A>, ShellError>
-  readonly insert: (id: string, value: A) => Effect.Effect<void, ShellError>
-  readonly update: (id: string, patch: Patch<A>) => Effect.Effect<void, ShellError>
-  readonly remove: (id: string) => Effect.Effect<void, ShellError>
+  readonly get: (id: string) => Effect.Effect<Option.Option<Entry<A>>, ShellError>
+  readonly insert: (id: string, value: A, options?: WriteOptions) => Effect.Effect<void, ShellError>
+  readonly update: (
+    id: string,
+    patch: Patch<A>,
+    options?: WriteOptions,
+  ) => Effect.Effect<void, ShellError>
+  readonly remove: (id: string, options?: WriteOptions) => Effect.Effect<void, ShellError>
   readonly query: (query?: Query<A>) => Effect.Effect<Page<A>, ShellError>
   readonly watch: (query?: Query<A>) => Stream.Stream<Page<A>, ShellError>
+  readonly insertMutation: (id: string, value: A, options?: WriteOptions) => MutationSpec
+  readonly updateMutation: (id: string, patch: Patch<A>, options?: WriteOptions) => MutationSpec
+  readonly removeMutation: (id: string, options?: WriteOptions) => MutationSpec
 }
 export interface Database {
   readonly collection: <A extends JsonObject>(
     name: string,
     schema: Schema.Codec<A, A>,
   ) => Collection<A>
+  readonly batch: (mutations: ReadonlyArray<MutationSpec>) => Effect.Effect<void, ShellError>
   readonly sync: Effect.Effect<void, ShellError>
   readonly status: Effect.Effect<Status, ShellError>
   readonly statusChanges: Stream.Stream<Status, ShellError>
@@ -83,55 +132,67 @@ export class Storage extends Context.Service<Storage, Interface>()('@shell/sdk/S
 const readStatus = decodeReply(Status)
 const readFailures = decodeReply(Schema.Array(Failure))
 const readCollection = Schema.decodeUnknownOption(Schema.Struct({ collection: Schema.String }))
-const schemaFailure = (error: Schema.SchemaError) =>
-  new ShellError({ code: 'failed', message: error.message })
-
+const mutationKey = (collection: string, id: string) => `${collection}|${id}`
 export const layer = Layer.effect(
   Storage,
   Effect.gen(function* () {
     const bridge = yield* Bridge.Bridge
+
+    const batch = Effect.fn('Storage.batch')(function* (mutations: ReadonlyArray<MutationSpec>) {
+      if (mutations.length < 1 || mutations.length > 10) {
+        return yield* new ShellError({
+          code: 'failed',
+          message: 'A batch requires 1–10 mutations',
+        })
+      }
+      const snapshots = new Map<string, JsonObject | null>()
+      const mutationState: MutationState['Service'] = {
+        get: (collection, id) => {
+          const stateKey = mutationKey(collection, id)
+          if (!snapshots.has(stateKey)) return bridge.call('storage.get', { collection, id })
+          const value = snapshots.get(stateKey) ?? null
+          return Effect.succeed(value === null ? null : { id, value, revision: 0 })
+        },
+        set: (collection, id, value) =>
+          Effect.sync(() => {
+            snapshots.set(mutationKey(collection, id), value)
+          }),
+      }
+      const wire: Array<JsonObject> = []
+      for (const mutation of mutations) {
+        wire.push(
+          yield* mutation.wire.pipe(
+            Effect.provideService(MutationState, mutationState),
+            Effect.provideService(Bridge.Bridge, bridge),
+          ),
+        )
+      }
+      yield* bridge.call('storage.batch', { mutations: wire })
+    })
+
     const collection = <A extends JsonObject>(
       name: string,
       schema: Schema.Codec<A, A>,
     ): Collection<A> => {
-      const decode = Schema.decodeUnknownEffect(schema)
-      const encode = Schema.encodeEffect(schema)
-      const read = decodeReply(Schema.NullOr(schema))
+      const { get, insertMutation, updateMutation, removeMutation } = mutationAccess(
+        bridge,
+        name,
+        schema,
+      )
+      const entry = Schema.Struct({ id: Schema.String, value: schema, revision: Schema.Natural })
       const page = decodeReply(
         Schema.Struct({
-          documents: Schema.Array(Schema.Struct({ id: Schema.String, value: schema })),
+          documents: Schema.Array(entry),
           cursor: Schema.optionalKey(Schema.String),
         }),
       )
-      const get = Effect.fn('Storage.get')(function* (id: string) {
-        return Option.fromNullishOr(
-          yield* read(bridge.call('storage.get', { collection: name, id })),
-        )
-      })
       const query = (options: Query<A> = {}) =>
         page(bridge.call('storage.query', { collection: name, ...options }))
       return {
         get,
-        insert: Effect.fn('Storage.insert')(function* (id: string, value: A) {
-          const encoded = yield* encode(value).pipe(Effect.mapError(schemaFailure))
-          yield* bridge.call('storage.insert', { collection: name, id, value: encoded })
-        }),
-        update: Effect.fn('Storage.update')(function* (id: string, patch: Patch<A>) {
-          const current = yield* get(id)
-          if (Option.isNone(current))
-            return yield* new ShellError({ code: 'failed', message: "Document doesn't exist" })
-          const merged = { ...current.value, ...patch.set }
-          for (const key of patch.unset ?? []) delete merged[key]
-          const valid = yield* decode(merged).pipe(Effect.mapError(schemaFailure))
-          const encoded = yield* encode(valid).pipe(Effect.mapError(schemaFailure))
-          const set = Object.fromEntries(
-            Object.keys(patch.set ?? {}).map(key => [key, encoded[key]]),
-          )
-          yield* bridge.call('storage.update', { collection: name, id, set, unset: patch.unset })
-        }),
-        remove: Effect.fn('Storage.remove')(function* (id: string) {
-          yield* bridge.call('storage.delete', { collection: name, id })
-        }),
+        insert: (id, value, options) => batch([insertMutation(id, value, options)]),
+        update: (id, patch, options) => batch([updateMutation(id, patch, options)]),
+        remove: (id, options) => batch([removeMutation(id, options)]),
         query,
         watch: (options = {}) =>
           Stream.merge(
@@ -144,11 +205,15 @@ export const layer = Layer.effect(
               ),
             ),
           ).pipe(Stream.mapEffect(() => query(options))),
+        insertMutation,
+        updateMutation,
+        removeMutation,
       }
     }
     return Storage.of({
       database: {
         collection,
+        batch,
         sync: bridge.call('storage.sync', {}).pipe(Effect.asVoid),
         status: readStatus(bridge.call('storage.status', {})),
         statusChanges: Stream.merge(
