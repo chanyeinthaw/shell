@@ -180,8 +180,7 @@ private struct PreviewCard: View {
       } placeholder: {
         Color(.tertiarySystemFill)
       }
-      .frame(width: 56, height: 56)
-      .clipShape(.rect(cornerRadius: 56 * 0.225, style: .continuous))
+      .appIconShape(size: 56, border: manifest.iconBorder ?? false)
 
       VStack(alignment: .leading, spacing: 3) {
         Text(manifest.name).font(.headline)

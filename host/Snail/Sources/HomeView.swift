@@ -20,7 +20,13 @@ struct HomeView: View {
           ForEach(model.registry.apps) { app in
             let activity = model.registry.activities[app.id]
             Button { tap(app.id) } label: {
-              AppTile(name: app.manifest.name, icon: .image(icon(for: app)), phase: activity?.phase, failed: model.registry.failures[app.id] != nil) {
+              AppTile(
+                name: app.manifest.name,
+                icon: .image(icon(for: app)),
+                border: app.manifest.iconBorder ?? false,
+                phase: activity?.phase,
+                failed: model.registry.failures[app.id] != nil
+              ) {
                 if activity != nil {
                   Button("Cancel Update", systemImage: "xmark.circle") { model.registry.cancel(app.id) }
                 } else {
@@ -42,6 +48,7 @@ struct HomeView: View {
               AppTile(
                 name: activity?.manifest.name ?? failure?.manifest.name ?? id,
                 icon: .url(activity?.iconURL ?? failure?.iconURL),
+                border: (activity?.manifest ?? failure?.manifest)?.iconBorder ?? false,
                 phase: activity?.phase,
                 failed: failure != nil
               ) {
@@ -194,18 +201,15 @@ private extension ToolbarContent {
 struct AppIcon: View {
   let image: UIImage?
   var size: CGFloat = 44
+  /// The app's `iconBorder` manifest flag.
+  var border = false
 
   var body: some View {
     Group {
       if let image { Image(uiImage: image).resizable().scaledToFill() } else { Color.secondary.opacity(0.2) }
     }
-    .frame(width: size, height: size)
-    .clipShape(shape)
-    // Hairline so white icons don't dissolve into a white background.
-    .overlay { shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 1 / 3) }
+    .appIconShape(size: size, border: border)
   }
-
-  private var shape: RoundedRectangle { .rect(cornerRadius: size * 0.225, style: .continuous) }
 }
 
 /// Where a tile's icon comes from: the installed bundle, or the release folder while installing.
@@ -220,6 +224,7 @@ enum TileIcon {
 private struct AppTile<Menu: View>: View {
   let name: String
   let icon: TileIcon
+  let border: Bool
   let phase: Registry.Phase?
   let failed: Bool
   @ViewBuilder let menu: Menu
@@ -239,7 +244,7 @@ private struct AppTile<Menu: View>: View {
         .overlay {
           if let phase {
             ZStack {
-              RoundedRectangle(cornerRadius: 64 * 0.225, style: .continuous).fill(.black.opacity(0.45))
+              Squircle().fill(.black.opacity(0.45))
               ProgressPie(phase: phase)
             }
           }
@@ -253,7 +258,7 @@ private struct AppTile<Menu: View>: View {
               .offset(x: 6, y: -6)
           }
         }
-        .contentShape(.contextMenuPreview, .rect(cornerRadius: 64 * 0.225, style: .continuous))
+        .contentShape(.contextMenuPreview, Squircle())
         .contextMenu { menu }
       Text(label)
         .font(.footnote)
@@ -268,15 +273,14 @@ private struct AppTile<Menu: View>: View {
   @ViewBuilder private var iconView: some View {
     switch icon {
     case let .image(image):
-      AppIcon(image: image, size: 64)
+      AppIcon(image: image, size: 64, border: border)
     case let .url(url):
       AsyncImage(url: url) { image in
         image.resizable().scaledToFill()
       } placeholder: {
         Color.secondary.opacity(0.2)
       }
-      .frame(width: 64, height: 64)
-      .clipShape(.rect(cornerRadius: 64 * 0.225, style: .continuous))
+      .appIconShape(size: 64, border: border)
     }
   }
 }

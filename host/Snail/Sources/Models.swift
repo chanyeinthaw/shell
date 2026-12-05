@@ -14,6 +14,8 @@ nonisolated struct Manifest: Codable, Hashable, Sendable {
   var bundle: String?
   var sha256: String?
   var minHostApi: Int?
+  /// Draw a hairline around the icon, for icons that blend into the background (e.g. white ones).
+  var iconBorder: Bool?
 
   var entryPath: String { entry ?? "index.html" }
 

@@ -14,7 +14,8 @@
  * --seed copies the zip into host/Seed so Debug builds of the host install it on launch.
  *
  * Manifest fields come from the app's package.json: `version` plus the `snail` key (id, name, icon, entry,
- * minHostApi). `minHostApi` defaults to 1; set it to the bridge level the app needs (2 for the camera).
+ * minHostApi, iconBorder). `minHostApi` defaults to 1; set it to the bridge level the app needs (2 for the camera).
+ * `iconBorder: true` draws a hairline around the icon, for icons that blend into the background.
  * Also used by .github/workflows/release-app.yml for apps in other repos.
  */
 import { execFileSync } from "node:child_process"
@@ -39,7 +40,7 @@ const appDir = existsSync(join(app, "package.json")) ? resolve(app) : join(root,
 
 interface AppPackage {
   version: string
-  snail?: { id: string; name: string; icon?: string; entry?: string; minHostApi?: number }
+  snail?: { id: string; name: string; icon?: string; entry?: string; minHostApi?: number; iconBorder?: boolean }
 }
 const pkg = JSON.parse(readFileSync(join(appDir, "package.json"), "utf8")) as AppPackage
 if (!pkg.snail) throw new Error(`${appDir}/package.json has no "snail" key (id, name, icon)`)

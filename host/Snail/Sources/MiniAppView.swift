@@ -20,7 +20,7 @@ struct MiniAppView: View {
           if session.launching {
             ZStack {
               Color(.systemBackground)
-              AppIcon(image: icon, size: 96)
+              AppIcon(image: icon, size: 96, border: session.app.manifest.iconBorder ?? false)
             }
             .transition(.opacity)
           }
@@ -58,7 +58,7 @@ struct MiniAppView: View {
         .frame(width: 44, height: 44)
       Spacer()
       HStack(spacing: 8) {
-        AppIcon(image: icon, size: 28)
+        AppIcon(image: icon, size: 28, border: session.app.manifest.iconBorder ?? false)
         Text(session.title).font(.body.weight(.medium)).lineLimit(1)
       }
       Spacer()

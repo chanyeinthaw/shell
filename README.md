@@ -23,7 +23,7 @@ pnpm pack:app playground --seed     # also bundle it into Debug host builds
 
 Snail installs from a manifest URL. You can paste the URL in the app or open `snail://install?url=<manifest>`. The manifest's `bundle` can be absolute or relative to the manifest URL. Snail verifies the zip against `sha256`, checks that the `manifest.json` inside the zip has the same id and version, and then swaps the bundle into place. To update, pull to refresh on the home screen, or long-press an app's icon and choose Check for Update. Either way, Snail re-fetches the same manifest URL.
 
-App metadata comes from the app's `package.json`: `version` and the `snail` key (`id`, `name`, `icon`, `entry`, `minHostApi`). Set `minHostApi` to the bridge level the app needs: 1 for the original bridge, 2 for the embedded camera. Older Snail builds refuse to install apps that need a newer level.
+App metadata comes from the app's `package.json`: `version` and the `snail` key (`id`, `name`, `icon`, `entry`, `minHostApi`). Set `minHostApi` to the bridge level the app needs: 1 for the original bridge, 2 for the embedded camera. Older Snail builds refuse to install apps that need a newer level. Set `iconBorder: true` for an icon that blends into the background, such as a white one; Snail then draws a hairline around it.
 
 ## Releasing Snail
 
