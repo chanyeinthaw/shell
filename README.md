@@ -92,6 +92,6 @@ Web views are inspectable. Open Safari, then Develop → (device) → the mini a
 
 ## Accounts
 
-Sign in from the app grid with a passkey. Shell remembers your installed apps and restores them after sign-in on another installation. Apps receive a stable user ID and short-lived identity tokens through `shell.auth`; their data stays with their own backends. See [the identity API](apps/backend/README.md) for the token contract and deployment instructions.
+Shell opens on a passkey sign-in screen; signing in also creates your account. Shell remembers your installed apps and restores them after sign-in on another installation. Apps receive a stable user ID and short-lived identity tokens through `shell.auth`; their data stays with their own backends. See [the identity API](apps/backend/README.md) for the token contract and deployment instructions.
 
-Backend deployments use `backend-YYYY-MM-DD` tags on `main`, independently of host releases.
+Backend deployments use `backend-YYYY-MM-DD` tags (or `backend-YYYY-MM-DD.N` for more deploys that day) on `main`, independently of host releases.

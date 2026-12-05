@@ -53,7 +53,7 @@ The library saves install references, not bundles or app data. Restoration needs
 
 ## Deploy
 
-Push a `backend-YYYY-MM-DD` tag on a commit in `main`, for example `backend-2026-12-05`. The backend workflow validates the tag and deploys through Alchemy. Host releases continue to use `v<version>` tags.
+Push a `backend-YYYY-MM-DD` tag on a commit in `main`, for example `backend-2026-12-05`. For more deploys the same day, add a counter: `backend-2026-12-05.2`. The backend workflow validates the tag and deploys through Alchemy. Host releases continue to use `v<version>` tags.
 
 The workflow requires these repository secrets:
 

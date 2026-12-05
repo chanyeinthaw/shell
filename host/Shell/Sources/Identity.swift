@@ -81,6 +81,9 @@ nonisolated struct LibraryApp: Codable, Sendable {
         else { continuation.resume(throwing: Failure.invalidCallback) }
       }
       browser.presentationContextProvider = self
+      // Skips the "Shell wants to use … to sign in" alert. Passkeys live in iCloud Keychain, not cookies,
+      // so an ephemeral session loses nothing.
+      browser.prefersEphemeralWebBrowserSession = true
       self.browser = browser
       if !browser.start() { continuation.resume(throwing: Failure.noWindow) }
     }

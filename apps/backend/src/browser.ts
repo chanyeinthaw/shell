@@ -20,20 +20,30 @@ const post = async <A>(path: string, body: unknown, schema: Schema.Decoder<A>) =
   if (!response.ok) throw new Error(Schema.decodeUnknownSync(Failure)(result).error)
   return Schema.decodeUnknownSync(schema)(result)
 }
+
+/** Runs one passkey ceremony and hands the code back to Shell through the `shell://` callback. */
+const authenticate = async (mode: "login" | "register") => {
+  const flowId = main.dataset.flow
+  const credential = mode === "register"
+    ? await startRegistration({ optionsJSON: await post("/passkeys/options", { flowId, mode }, RegistrationOptions) })
+    : await startAuthentication({ optionsJSON: await post("/passkeys/options", { flowId, mode }, AuthenticationOptions) })
+  const { callback } = await post(`/passkeys/${mode}`, { flowId, credential }, Callback)
+  window.location.assign(callback)
+}
+
 for (const mode of ["login", "register"] as const) {
   document.getElementById(mode)!.addEventListener("click", async () => {
     buttons.forEach(button => { button.disabled = true })
     error.textContent = ""
     try {
-      const flowId = main.dataset.flow
-      const credential = mode === "register"
-        ? await startRegistration({ optionsJSON: await post("/passkeys/options", { flowId, mode }, RegistrationOptions) })
-        : await startAuthentication({ optionsJSON: await post("/passkeys/options", { flowId, mode }, AuthenticationOptions) })
-      const { callback } = await post(`/passkeys/${mode}`, { flowId, credential }, Callback)
-      window.location.assign(callback)
+      await authenticate(mode)
     } catch (cause) {
       error.textContent = cause instanceof Error ? cause.message : "Sign-in failed"
       buttons.forEach(button => { button.disabled = false })
     }
   })
 }
+
+// Most sign-ins end here: the system passkey sheet opens straight away and the page never shows buttons.
+// Any failure (no passkey for this site, cancelled, or a required tap) quietly reveals the fallback.
+authenticate("login").catch(() => { main.dataset.state = "ready" })
