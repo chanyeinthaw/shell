@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-/// Generic-password items, one service per mini app (`snail.<appId>`).
+/// Generic-password items, one service per app data store (`shell.<storeId>.<appId>`).
 enum Keychain {
   struct Failure: Error { let status: OSStatus }
 

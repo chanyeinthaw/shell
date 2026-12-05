@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "snail": {
+  "shell": {
     "id": "dev.chan.playground",
     "name": "Playground",
     "icon": "icon.png"
@@ -14,8 +14,8 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@snail/sdk": "workspace:*",
-    "@snail/ui": "workspace:*",
+    "@shell/sdk": "workspace:*",
+    "@shell/ui": "workspace:*",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

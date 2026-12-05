@@ -1,5 +1,5 @@
-import { snail, SnailError } from "@snail/sdk"
-import { Button, Input, Typography } from "@snail/ui"
+import { shell, ShellError } from "@shell/sdk"
+import { Button, Input, Typography } from "@shell/ui"
 import { useEffect, useState, type ReactNode } from "react"
 import { CameraScreen } from "./CameraScreen"
 import { ScanScreen } from "./ScanScreen"
@@ -26,19 +26,19 @@ function Home({ open }: { open: (screen: Screen) => void }) {
       const result = await fn()
       record(`${label} → ${JSON.stringify(result) ?? "ok"}`)
     } catch (error) {
-      record(`${label} ✕ ${error instanceof SnailError ? `${error.code}: ${error.message}` : String(error)}`)
+      record(`${label} ✕ ${error instanceof ShellError ? `${error.code}: ${error.message}` : String(error)}`)
     }
   }
 
   useEffect(() => {
     const offs = [
-      snail.on("open", ({ path }) => {
+      shell.on("open", ({ path }) => {
         history.pushState(null, "", path)
         setPath(path)
         record(`event open ${path}`)
       }),
-      snail.on("appearance", (scheme) => record(`event appearance ${scheme}`)),
-      snail.on("visibility", (state) => record(`event visibility ${state}`)),
+      shell.on("appearance", (scheme) => record(`event appearance ${scheme}`)),
+      shell.on("visibility", (state) => record(`event visibility ${state}`)),
     ]
     return () => offs.forEach((off) => off())
   }, [])
@@ -47,7 +47,7 @@ function Home({ open }: { open: (screen: Screen) => void }) {
     <main className="mx-auto flex max-w-md flex-col gap-8 px-6 pt-6 pb-[max(env(safe-area-inset-bottom),16px)] text-gray-900">
       <Typography variant="body" level={3} className="text-gray-500">
         Route: <code className="font-mono">{path}</code>
-        {snail.available ? "" : " · not running in Snail"}
+        {shell.available ? "" : " · not running in Shell"}
       </Typography>
 
       <section className="flex flex-col gap-3">
@@ -64,40 +64,40 @@ function Home({ open }: { open: (screen: Screen) => void }) {
       </Section>
 
       <Section title="Dialogs">
-        <Action onClick={run("alert", () => snail.ui.alert({ title: "Hello", message: "From the playground" }))}>Alert</Action>
-        <Action onClick={run("confirm", () => snail.ui.confirm({ title: "Delete everything?", destructive: true }))}>Confirm</Action>
-        <Action onClick={run("prompt", () => snail.ui.prompt({ title: "Your name", placeholder: "Snail" }))}>Prompt</Action>
+        <Action onClick={run("alert", () => shell.ui.alert({ title: "Hello", message: "From the playground" }))}>Alert</Action>
+        <Action onClick={run("confirm", () => shell.ui.confirm({ title: "Delete everything?", destructive: true }))}>Confirm</Action>
+        <Action onClick={run("prompt", () => shell.ui.prompt({ title: "Your name", placeholder: "Shell" }))}>Prompt</Action>
         <Action
           onClick={run("actionSheet", () =>
-            snail.ui.actionSheet({ title: "Pick one", actions: ["Edit", "Duplicate", "Delete"], destructive: "Delete" }),
+            shell.ui.actionSheet({ title: "Pick one", actions: ["Edit", "Duplicate", "Delete"], destructive: "Delete" }),
           )}
         >
           Action sheet
         </Action>
-        <Action onClick={run("toast", () => snail.ui.toast({ message: "Saved", kind: "success" }))}>Toast</Action>
-        <Action onClick={run("share", () => snail.ui.share({ text: "Snail playground", url: "https://example.com" }))}>Share</Action>
+        <Action onClick={run("toast", () => shell.ui.toast({ message: "Saved", kind: "success" }))}>Toast</Action>
+        <Action onClick={run("share", () => shell.ui.share({ text: "Shell playground", url: "https://example.com" }))}>Share</Action>
       </Section>
 
       <Section title="Haptics">
-        <Action onClick={() => snail.haptics.impact("light")}>Light</Action>
-        <Action onClick={() => snail.haptics.impact("heavy")}>Heavy</Action>
-        <Action onClick={() => snail.haptics.notify("success")}>Success</Action>
-        <Action onClick={() => snail.haptics.selection()}>Selection</Action>
+        <Action onClick={() => shell.haptics.impact("light")}>Light</Action>
+        <Action onClick={() => shell.haptics.impact("heavy")}>Heavy</Action>
+        <Action onClick={() => shell.haptics.notify("success")}>Success</Action>
+        <Action onClick={() => shell.haptics.selection()}>Selection</Action>
       </Section>
 
       <Section title="App">
-        <Action onClick={() => snail.chrome.setTitle(`Playground ${new Date().toLocaleTimeString()}`)}>Set title</Action>
-        <Action onClick={run("info", () => snail.app.info())}>Info</Action>
-        <Action onClick={run("openURL", () => snail.app.openURL("https://github.com"))}>Open URL</Action>
-        <Action onClick={() => snail.app.close()}>Close</Action>
+        <Action onClick={() => shell.chrome.setTitle(`Playground ${new Date().toLocaleTimeString()}`)}>Set title</Action>
+        <Action onClick={run("info", () => shell.app.info())}>Info</Action>
+        <Action onClick={run("openURL", () => shell.app.openURL("https://github.com"))}>Open URL</Action>
+        <Action onClick={() => shell.app.close()}>Close</Action>
       </Section>
 
       <Section title="Device">
-        <Action onClick={run("scan.qr", () => snail.scan.qr())}>Scan QR</Action>
-        <Action onClick={run("biometric", () => snail.auth.biometric("Unlock the playground"))}>Face ID</Action>
+        <Action onClick={run("scan.qr", () => shell.scan.qr())}>Scan QR</Action>
+        <Action onClick={run("biometric", () => shell.auth.biometric("Unlock the playground"))}>Face ID</Action>
         <Action
           onClick={run("notify", () =>
-            snail.notifications.schedule({
+            shell.notifications.schedule({
               id: "ping",
               title: "Playground",
               body: "Tap to open /from-notification",
@@ -111,8 +111,8 @@ function Home({ open }: { open: (screen: Screen) => void }) {
       </Section>
 
       <Section title="Storage">
-        <Action onClick={run("secure.set", () => snail.secure.set("token", crypto.randomUUID()))}>Keychain set</Action>
-        <Action onClick={run("secure.get", () => snail.secure.get("token"))}>Keychain get</Action>
+        <Action onClick={run("secure.set", () => shell.secure.set("token", crypto.randomUUID()))}>Keychain set</Action>
+        <Action onClick={run("secure.get", () => shell.secure.get("token"))}>Keychain get</Action>
         <Action
           onClick={run("localStorage", async () => {
             const count = Number(localStorage.getItem("count") ?? 0) + 1
@@ -127,7 +127,7 @@ function Home({ open }: { open: (screen: Screen) => void }) {
       <Section title="Network">
         <Action
           onClick={run("net.fetch", async () => {
-            const res = await snail.net.fetch("https://api.github.com/zen")
+            const res = await shell.net.fetch("https://api.github.com/zen")
             return `${res.status} ${await res.text()}`
           })}
         >

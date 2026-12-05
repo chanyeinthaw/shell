@@ -1,4 +1,4 @@
-import { snail, type Facing, type Photo } from "@snail/sdk"
+import { shell, type Facing, type Photo } from "@shell/sdk"
 import { useState } from "react"
 import { useCamera } from "./useCamera"
 
@@ -14,9 +14,9 @@ export function CameraScreen({ onClose }: { onClose: () => void }) {
   const report = (e: unknown) => setStatus(String(e instanceof Error ? e.message : e))
 
   const shoot = async () => {
-    snail.haptics.impact("medium")
+    shell.haptics.impact("medium")
     try {
-      const photo = await snail.camera.capture({ quality: 0.8 })
+      const photo = await shell.camera.capture({ quality: 0.8 })
       setPhotos((prev) => [photo, ...prev])
       // Proves the URL is fetchable from the app's own origin.
       const blob = await (await fetch(photo.url)).blob()
@@ -28,7 +28,7 @@ export function CameraScreen({ onClose }: { onClose: () => void }) {
 
   const flip = () => {
     const next = facing === "back" ? "front" : "back"
-    snail.camera.setFacing(next).then(() => {
+    shell.camera.setFacing(next).then(() => {
       setFacing(next)
       setTorch(false)
     }, report)
@@ -62,7 +62,7 @@ export function CameraScreen({ onClose }: { onClose: () => void }) {
             onChange={(e) => {
               const factor = Number(e.target.value)
               setZoom(factor)
-              snail.camera.setZoom(factor).catch(report)
+              shell.camera.setZoom(factor).catch(report)
             }}
           />
         </label>
@@ -76,7 +76,7 @@ export function CameraScreen({ onClose }: { onClose: () => void }) {
             className="size-18 rounded-full border-4 border-white bg-white/30 active:bg-white/70"
           />
           <Pill
-            onClick={() => snail.camera.setTorch(!torch).then(() => setTorch(!torch), report)}
+            onClick={() => shell.camera.setTorch(!torch).then(() => setTorch(!torch), report)}
           >
             Torch {torch ? "on" : "off"}
           </Pill>

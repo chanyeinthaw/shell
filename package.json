@@ -1,5 +1,5 @@
 {
-  "name": "snail",
+  "name": "shell",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.4.2",
@@ -9,7 +9,9 @@
     "host:gen": "cd host && xcodegen generate"
   },
   "devDependencies": {
-    "typescript": "^5.9.3",
-    "@types/node": "^24.0.0"
+    "@types/node": "^24.0.0",
+    "alchemy": "0.94.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
   }
 }

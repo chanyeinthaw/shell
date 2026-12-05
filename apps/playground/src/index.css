@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "@snail/ui/styles.css";
+@import "@shell/ui/styles.css";
 
 /* The UI kit is light-only. */
 :root {

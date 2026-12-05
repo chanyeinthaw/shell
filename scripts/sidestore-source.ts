@@ -1,9 +1,9 @@
 /**
- * Writes a SideStore/AltStore source listing one Snail build. Adding the source's stable URL
- * (releases/latest/download/source.json) to SideStore lets it install and update Snail.
+ * Writes a SideStore/AltStore source listing one Shell build. Adding the source's stable URL
+ * (releases/latest/download/source.json) to SideStore lets it install and update Shell.
  *
- *   node scripts/sidestore-source.ts --version 0.2.0 --build 12 --ipa Snail.ipa \
- *     --download-url <url to Snail.ipa> --icon-url <url> --out source.json
+ *   node scripts/sidestore-source.ts --version 0.2.0 --build 12 --ipa Shell.ipa \
+ *     --download-url <url to Shell.ipa> --icon-url <url> --out source.json
  */
 import { statSync, writeFileSync } from "node:fs"
 import { parseArgs } from "node:util"
@@ -24,12 +24,12 @@ if (!version || !build || !ipa || !downloadURL || !iconURL || !out) {
 }
 
 const source = {
-  name: "Snail",
-  identifier: "dev.chan.snail.source",
+  name: "Shell",
+  identifier: "dev.chan.shell.source",
   apps: [
     {
-      name: "Snail",
-      bundleIdentifier: "dev.chan.snail",
+      name: "Shell",
+      bundleIdentifier: "dev.chan.shell",
       developerName: "Chan",
       localizedDescription: "Host for personal web mini apps.",
       iconURL,

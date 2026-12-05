@@ -1,20 +1,20 @@
 /**
- * Typed client for the Snail host bridge.
+ * Typed client for the Shell host bridge.
  *
- * The host registers a `snail` WKScriptMessageHandlerWithReply. Every call posts
+ * The host registers a `shell` WKScriptMessageHandlerWithReply. Every call posts
  * `{ method, params }` and resolves with the native reply. Native → JS events
- * arrive through `window.__snail.emit`, which this module installs on import.
+ * arrive through `window.__shell.emit`, which this module installs on import.
  *
- * Outside Snail (e.g. `vite dev` in a desktop browser) calls reject with
- * `SnailError("unavailable")` and fire-and-forget calls are no-ops.
+ * Outside Shell (e.g. `vite dev` in a desktop browser) calls reject with
+ * `ShellError("unavailable")` and fire-and-forget calls are no-ops.
  */
 
-export type SnailErrorCode = "cancelled" | "unavailable" | "denied" | "failed"
+export type ShellErrorCode = "cancelled" | "unavailable" | "denied" | "failed"
 
-export class SnailError extends Error {
-  override readonly name = "SnailError"
+export class ShellError extends Error {
+  override readonly name = "ShellError"
   constructor(
-    readonly code: SnailErrorCode,
+    readonly code: ShellErrorCode,
     message: string = code,
   ) {
     super(message)
@@ -24,13 +24,13 @@ export class SnailError extends Error {
 export type ColorScheme = "light" | "dark"
 
 /** Events the host pushes into the app. */
-export interface SnailEvents {
+export interface ShellEvents {
   /** A deep link or notification tap targeted this app while it was already open. */
   open: { path: string }
   /** A code entered the camera's detection region. Fires once per appearance. */
   "camera.code": { value: string; symbology: Symbology }
   appearance: ColorScheme
-  /** Changes when this app is shown or hidden, or Snail enters the foreground or background. */
+  /** Changes when this app is shown or hidden, or Shell enters the foreground or background. */
   visibility: "foreground" | "background"
 }
 
@@ -68,7 +68,7 @@ export interface CameraOptions {
 }
 
 export interface Photo {
-  /** Same-origin URL (`miniapp://<id>/__snail/files/<uuid>.jpg`) usable in <img> and fetch(). Deleted when the app closes. */
+  /** Same-origin URL (`miniapp://<id>/__shell/files/<uuid>.jpg`) usable in <img> and fetch(). Deleted when the app closes. */
   url: string
   width: number
   height: number
@@ -97,6 +97,8 @@ interface BridgeMethods {
   "secure.delete": [{ key: string }, null]
   "net.fetch": [WireRequest, WireResponse]
   "scan.qr": [Record<string, never>, string | null]
+  "auth.user": [Record<string, never>, { id: string } | null]
+  "auth.getToken": [Record<string, never>, { token: string; expiresAt: number; user: { id: string } }]
   "auth.biometric": [{ reason: string }, boolean]
   "notifications.schedule": [{ id: string; title: string; body?: string; at: number; path?: string }, null]
   "notifications.cancel": [{ id: string }, null]
@@ -137,31 +139,31 @@ interface MessageHandler {
 
 declare global {
   interface Window {
-    webkit?: { messageHandlers?: { snail?: MessageHandler } }
-    __snail?: { emit(event: string, payload: unknown): void }
+    webkit?: { messageHandlers?: { shell?: MessageHandler } }
+    __shell?: { emit(event: string, payload: unknown): void }
   }
 }
 
-const handler = () => window.webkit?.messageHandlers?.snail
+const handler = () => window.webkit?.messageHandlers?.shell
 
 /** Native rejections arrive as a JSON-encoded `{ code, message }` string. */
-const toSnailError = (error: unknown): SnailError => {
+const toShellError = (error: unknown): ShellError => {
   const raw = error instanceof Error ? error.message : String(error)
   try {
-    const { code, message } = JSON.parse(raw) as { code: SnailErrorCode; message?: string }
-    return new SnailError(code, message)
+    const { code, message } = JSON.parse(raw) as { code: ShellErrorCode; message?: string }
+    return new ShellError(code, message)
   } catch {
-    return new SnailError("failed", raw)
+    return new ShellError("failed", raw)
   }
 }
 
 const call = async <M extends Method>(method: M, params: Params<M>): Promise<Result<M>> => {
   const h = handler()
-  if (!h) throw new SnailError("unavailable", "Not running inside Snail")
+  if (!h) throw new ShellError("unavailable", "Not running inside Shell")
   try {
     return (await h.postMessage({ method, params })) as Result<M>
   } catch (error) {
-    throw toSnailError(error)
+    throw toShellError(error)
   }
 }
 
@@ -170,13 +172,13 @@ const fire = <M extends Method>(method: M, params: Params<M>): void => {
   call(method, params).catch(() => {})
 }
 
-const listeners = new Map<keyof SnailEvents, Set<(payload: never) => void>>()
+const listeners = new Map<keyof ShellEvents, Set<(payload: never) => void>>()
 
-window.__snail = {
+window.__shell = {
   emit(event, payload) {
     // Internal: the host stopped the camera itself (app closed, or another app took the camera).
     if (event === "camera.stopped") return cameraStopped()
-    listeners.get(event as keyof SnailEvents)?.forEach((cb) => cb(payload as never))
+    listeners.get(event as keyof ShellEvents)?.forEach((cb) => cb(payload as never))
   },
 }
 
@@ -272,7 +274,7 @@ const bytesToBase64 = (bytes: Uint8Array) => {
 
 const base64ToBytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
 
-export const snail = {
+export const shell = {
   ui: {
     alert: (o: Params<"ui.alert">) => call("ui.alert", o).then(() => {}),
     confirm: (o: Params<"ui.confirm">) => call("ui.confirm", o),
@@ -334,6 +336,10 @@ export const snail = {
     qr: () => call("scan.qr", {}),
   },
   auth: {
+    /** The signed-in Shell user, or null. */
+    user: () => call("auth.user", {}),
+    /** Five-minute identity token for this app's backend. The host supplies the audience. */
+    getToken: () => call("auth.getToken", {}),
     /** Face ID / Touch ID with passcode fallback. Resolves `false` when the user fails or cancels. */
     biometric: (reason: string) => call("auth.biometric", { reason }),
   },
@@ -378,16 +384,16 @@ export const snail = {
     },
   },
   /** Subscribe to a host event. Returns an unsubscribe function. */
-  on<E extends keyof SnailEvents>(event: E, cb: (payload: SnailEvents[E]) => void): () => void {
+  on<E extends keyof ShellEvents>(event: E, cb: (payload: ShellEvents[E]) => void): () => void {
     const set = listeners.get(event) ?? new Set()
     listeners.set(event, set)
     set.add(cb as (payload: never) => void)
     return () => set.delete(cb as (payload: never) => void)
   },
-  /** True when running inside the Snail host. */
+  /** True when running inside the Shell host. */
   get available() {
     return handler() !== undefined
   },
 }
 
-export type Snail = typeof snail
+export type Shell = typeof shell

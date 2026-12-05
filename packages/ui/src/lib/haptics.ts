@@ -1,19 +1,19 @@
-import { snail } from "@snail/sdk";
+import { shell } from "@shell/sdk";
 
 type NotificationType = "success" | "warning" | "error";
 type ImpactStyle = "light" | "medium" | "heavy";
 
 const haptics = {
   notification: (type: NotificationType) => {
-    snail.haptics.notify(type);
+    shell.haptics.notify(type);
   },
 
   selection: () => {
-    snail.haptics.selection();
+    shell.haptics.selection();
   },
 
   impact: (type: ImpactStyle) => {
-    snail.haptics.impact(type);
+    shell.haptics.impact(type);
   },
 };
 

@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// One running mini app: its web view, bridge and chrome state. Retained until explicitly closed or Snail exits.
+/// One running mini app: its web view, bridge and chrome state. Retained until explicitly closed or Shell exits.
 @Observable final class MiniAppSession: NSObject, Identifiable {
   let app: InstalledApp
   let webView: WKWebView
@@ -45,7 +45,7 @@ import WebKit
     config.allowsInlineMediaPlayback = true
     config.userContentController.addUserScript(WKUserScript(
       source: """
-      document.documentElement.appendChild(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "/_snail/base.css" }))
+      document.documentElement.appendChild(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "/_shell/base.css" }))
       """,
       injectionTime: .atDocumentStart,
       forMainFrameOnly: true
@@ -72,7 +72,7 @@ import WebKit
     container = MiniAppContainer(webView: webView)
     super.init()
 
-    config.userContentController.addScriptMessageHandler(NativeBridge(session: self), contentWorld: .page, name: "snail")
+    config.userContentController.addScriptMessageHandler(NativeBridge(session: self), contentWorld: .page, name: "shell")
     webView.navigationDelegate = self
     webView.uiDelegate = self
     load(path: path)
@@ -90,7 +90,7 @@ import WebKit
     camera.tearDown()
   }
 
-  /// Visibility follows both the selected app and Snail's iOS scene state.
+  /// Visibility follows both the selected app and Shell's iOS scene state.
   func setForeground(_ foreground: Bool) {
     guard isForeground != foreground else { return }
     isForeground = foreground
@@ -98,10 +98,10 @@ import WebKit
     emit("visibility", foreground ? "foreground" : "background")
   }
 
-  /// Delivers an event to `snail.on(event, …)` listeners.
+  /// Delivers an event to `shell.on(event, …)` listeners.
   func emit(_ event: String, _ payload: some Encodable) {
     guard let json = try? JSONEncoder().encode(payload), let body = String(data: json, encoding: .utf8) else { return }
-    webView.evaluateJavaScript("window.__snail?.emit(\"\(event)\", \(body))")
+    webView.evaluateJavaScript("window.__shell?.emit(\"\(event)\", \(body))")
   }
 
   func showToast(_ toast: Toast) {
@@ -145,7 +145,7 @@ extension MiniAppSession: WKNavigationDelegate, WKUIDelegate {
   func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { launching = false }
   func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { launching = false }
 
-  /// Keeps the app on its own origin; anything else opens outside Snail.
+  /// Keeps the app on its own origin; anything else opens outside Shell.
   func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
     guard let url = action.request.url else { return .cancel }
     let ownOrigin = url.scheme == SchemeHandler.scheme && url.host() == app.id
@@ -168,7 +168,7 @@ extension WKWebView {
   func hideKeyboardAccessoryBar() {
     guard let content = scrollView.subviews.first(where: { NSStringFromClass(type(of: $0)).hasPrefix("WKContent") }) else { return }
     let base: AnyClass = type(of: content)
-    let name = "\(NSStringFromClass(base))_SnailNoAccessory"
+    let name = "\(NSStringFromClass(base))_ShellNoAccessory"
     let subclass: AnyClass
     if let existing = NSClassFromString(name) {
       subclass = existing

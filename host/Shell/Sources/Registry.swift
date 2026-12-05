@@ -16,12 +16,12 @@ nonisolated enum InstallError: LocalizedError {
     case let .badStatus(code, url): "HTTP \(code) from \(url.absoluteString)"
     case let .invalidManifest(reason): "Invalid manifest: \(reason)"
     case .checksumMismatch: "Bundle checksum doesn't match the manifest"
-    case let .hostTooOld(required): "App needs Snail API \(required), this host has \(hostApiVersion)"
+    case let .hostTooOld(required): "App needs Shell API \(required), this host has \(hostApiVersion)"
     }
   }
 }
 
-/// Installed mini apps and their bundles under Application Support/Snail:
+/// Installed mini apps and their bundles under Application Support/Shell:
 ///
 ///     registry.json     [InstalledApp]
 ///     apps/<id>/        unpacked bundle served at miniapp://<id>/
@@ -30,6 +30,7 @@ nonisolated enum InstallError: LocalizedError {
   private(set) var apps: [InstalledApp] = []
   /// Releases any running session before its bundle is replaced or removed.
   @ObservationIgnored var onAppWillChange: ((String) -> Void)?
+  @ObservationIgnored var onInstall: ((InstalledApp) -> Void)?
 
   /// Installs and updates in flight, keyed by app id. Home screen tiles render these.
   private(set) var activities: [String: Activity] = [:]
@@ -60,13 +61,16 @@ nonisolated enum InstallError: LocalizedError {
     var iconURL: URL? { manifest.icon.flatMap { URL(string: $0, relativeTo: manifestURL)?.absoluteURL } }
   }
 
-  private let root = URL.applicationSupportDirectory.appending(path: "Snail")
+  let accountID: String?
+  private let root: URL
   private var indexURL: URL { root.appending(path: "registry.json") }
 
-  init() {
+  init(accountID: String? = nil) {
+    self.accountID = accountID
+    root = URL.applicationSupportDirectory.appending(path: "Shell").appending(path: accountID.map { "users/\($0)" } ?? "guest")
     guard let data = try? Data(contentsOf: indexURL) else { return }
     do { apps = try JSONDecoder().decode([InstalledApp].self, from: data) }
-    catch { print("Snail: unreadable registry.json, starting empty: \(error)") }
+    catch { print("Shell: unreadable registry.json, starting empty: \(error)") }
   }
 
   func app(_ id: String) -> InstalledApp? { apps.first { $0.id == id } }
@@ -141,7 +145,7 @@ nonisolated enum InstallError: LocalizedError {
     // WebKit (null RunLoop in removeDataStoreWithIdentifierImpl) on iOS 27. An empty store is harmless.
     let store = WKWebsiteDataStore(forIdentifier: app.dataStoreID)
     await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
-    Keychain.delete(service: "snail.\(app.id)", key: nil)
+    Keychain.delete(service: "shell.\(app.dataStoreID.uuidString).\(app.id)", key: nil)
     let center = UNUserNotificationCenter.current()
     let pending = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix("\(app.id):") }
     center.removePendingNotificationRequests(withIdentifiers: pending)
@@ -199,6 +203,7 @@ nonisolated enum InstallError: LocalizedError {
     )
     if let index = apps.firstIndex(where: { $0.id == manifest.id }) { apps[index] = record } else { apps.append(record) }
     save()
+    onInstall?(record)
     return record
   }
 
@@ -207,7 +212,7 @@ nonisolated enum InstallError: LocalizedError {
       try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
       try JSONEncoder().encode(apps).write(to: indexURL, options: .atomic)
     } catch {
-      print("Snail: failed to save registry: \(error)")
+      print("Shell: failed to save registry: \(error)")
     }
   }
 

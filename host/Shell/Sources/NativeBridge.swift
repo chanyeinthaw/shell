@@ -5,7 +5,7 @@ import UserNotifications
 import VisionKit
 import WebKit
 
-/// Handles `window.webkit.messageHandlers.snail.postMessage({ method, params })`.
+/// Handles `window.webkit.messageHandlers.shell.postMessage({ method, params })`.
 /// Method names and payloads mirror `BridgeMethods` in packages/sdk/src/index.ts.
 final class NativeBridge: NSObject, WKScriptMessageHandlerWithReply {
   private weak var session: MiniAppSession?
@@ -133,17 +133,17 @@ final class NativeBridge: NSObject, WKScriptMessageHandlerWithReply {
 
     case "secure.get":
       struct P: Decodable { var key: String }
-      return try keychain { try Keychain.get(service: "snail.\(appID)", key: params.decode(P.self).key) } ?? NSNull()
+      return try keychain { try Keychain.get(service: "shell.\(session.app.dataStoreID.uuidString).\(appID)", key: params.decode(P.self).key) } ?? NSNull()
 
     case "secure.set":
       struct P: Decodable { var key: String; var value: String }
       let p: P = try params.decode()
-      try keychain { try Keychain.set(service: "snail.\(appID)", key: p.key, value: p.value) }
+      try keychain { try Keychain.set(service: "shell.\(session.app.dataStoreID.uuidString).\(appID)", key: p.key, value: p.value) }
       return nil
 
     case "secure.delete":
       struct P: Decodable { var key: String }
-      Keychain.delete(service: "snail.\(appID)", key: try params.decode(P.self).key)
+      Keychain.delete(service: "shell.\(session.app.dataStoreID.uuidString).\(appID)", key: try params.decode(P.self).key)
       return nil
 
     case "net.fetch":
@@ -151,6 +151,18 @@ final class NativeBridge: NSObject, WKScriptMessageHandlerWithReply {
 
     case "scan.qr":
       return try await scanQR() ?? NSNull()
+
+    case "auth.user":
+      guard let user = AppModel.shared.identity.user else { return NSNull() }
+      return ["id": user.id]
+
+    case "auth.getToken":
+      do {
+        let result = try await AppModel.shared.identity.token(for: appID)
+        return ["token": result.token, "expiresAt": result.expiresAt, "user": ["id": result.user.id]]
+      } catch {
+        throw Failure(code: .denied, message: error.localizedDescription)
+      }
 
     case "auth.biometric":
       struct P: Decodable { var reason: String }
@@ -230,7 +242,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandlerWithReply {
     catch let failure as CameraController.Failure {
       throw switch failure {
       case .notStarted: Failure(code: .failed, message: "Camera isn't started")
-      case .denied: Failure(code: .denied, message: "Camera access is off for Snail")
+      case .denied: Failure(code: .denied, message: "Camera access is off for Shell")
       case let .unavailable(message): Failure(code: .unavailable, message: message)
       case let .failed(message): Failure(code: .failed, message: message)
       }
@@ -311,7 +323,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandlerWithReply {
 
   private func scanQR() async throws -> String? {
     guard DataScannerViewController.isSupported else { throw Failure(code: .unavailable, message: "QR scanning isn't supported on this device") }
-    guard DataScannerViewController.isAvailable else { throw Failure(code: .denied, message: "Camera access is off for Snail") }
+    guard DataScannerViewController.isAvailable else { throw Failure(code: .denied, message: "Camera access is off for Shell") }
     guard let session, session.presenter != nil else { throw Failure(code: .unavailable, message: "No window") }
     return await QRScanner.scan(in: session)
   }
@@ -329,7 +341,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandlerWithReply {
   private func schedule(appID: String, id: String, title: String, body: String?, at: Date, path: String?) async throws {
     let center = UNUserNotificationCenter.current()
     guard (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) == true else {
-      throw Failure(code: .denied, message: "Notifications are off for Snail")
+      throw Failure(code: .denied, message: "Notifications are off for Shell")
     }
     let content = UNMutableNotificationContent()
     content.title = title

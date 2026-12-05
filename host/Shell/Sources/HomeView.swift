@@ -75,13 +75,28 @@ struct HomeView: View {
           ContentUnavailableView("No Apps", systemImage: "square.dashed", description: Text("Install one from a manifest URL."))
         }
       }
-      .refreshable { await updateAll() }
+      .refreshable {
+        await model.restoreLibrary()
+        await updateAll()
+      }
       .navigationTitle("Apps")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .principal) { Color.clear }
         ToolbarItem(placement: .topBarLeading) { BrandTitle() }
           .hidingSharedBackground()
+        ToolbarItem(placement: .topBarTrailing) {
+          if model.identity.user != nil {
+            Menu("Account", systemImage: "person.crop.circle") {
+              Button("Sync Apps", systemImage: "arrow.triangle.2.circlepath") { Task { await model.restoreLibrary() } }
+                .disabled(model.syncingLibrary)
+              Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right") { Task { await model.signOut() } }
+            }
+          } else {
+            Button("Sign In") { Task { await model.signIn() } }
+              .disabled(model.identity.signingIn)
+          }
+        }
         ToolbarItem(placement: .primaryAction) {
           Button("Add App", systemImage: "plus") { adding = true }
         }
@@ -108,7 +123,7 @@ struct HomeView: View {
         titleVisibility: .visible,
         presenting: removing
       ) { app in
-        Button("Remove", role: .destructive) { Task { await model.registry.uninstall(app) } }
+        Button("Remove", role: .destructive) { Task { await model.remove(app) } }
       } message: { _ in
         Text("Its data is deleted too.")
       }
@@ -176,11 +191,11 @@ struct HomeView: View {
   }
 }
 
-/// Snail glyph + "Apps", leading in the bar.
+/// Shell glyph + "Apps", leading in the bar.
 private struct BrandTitle: View {
   var body: some View {
     HStack(spacing: 8) {
-      Image("Snail")
+      Image("Shell")
         .resizable()
         .scaledToFit()
         .frame(height: 22)

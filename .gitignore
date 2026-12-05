@@ -2,7 +2,11 @@ node_modules
 dist
 release
 .DS_Store
-host/Snail.xcodeproj
+host/*.xcodeproj
 host/build
 xcuserdata
 host/Seed/*.zip
+.alchemy
+.env
+.env.*
+.generated

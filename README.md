@@ -1,12 +1,13 @@
-# Snail
+# Shell
 
-An iOS host for personal web mini apps. Each app runs in its own WKWebView at `miniapp://<id>/` with an isolated data store, and calls native APIs through `@snail/sdk`.
+An iOS host for personal web mini apps. Each app runs in its own WKWebView at `miniapp://<id>/` with an isolated data store, and calls native APIs through `@shell/sdk`.
 
 ```
 host/            SwiftUI host (XcodeGen spec in host/project.yml)
-packages/sdk     @snail/sdk: bridge client and types
-packages/ui      @snail/ui: components, based on World's mini-apps UI kit (MIT)
+packages/sdk     @shell/sdk: bridge client and types
+packages/ui      @shell/ui: components, based on World's mini-apps UI kit (MIT)
 apps/*           mini apps
+apps/backend     Cloudflare identity API and installed-app library
 scripts/         pack-app.ts
 ```
 
@@ -14,26 +15,26 @@ scripts/         pack-app.ts
 
 ```sh
 pnpm install
-pnpm host:gen                       # regenerate host/Snail.xcodeproj
+pnpm host:gen                       # regenerate host/Shell.xcodeproj
 pnpm pack:app playground            # release/<id>/{manifest.json, <id>-<version>.zip, icon.png}
 pnpm pack:app playground --seed     # also bundle it into Debug host builds
 ```
 
 ## Install and update
 
-Snail installs from a manifest URL. You can paste the URL in the app or open `snail://install?url=<manifest>`. The manifest's `bundle` can be absolute or relative to the manifest URL. Snail verifies the zip against `sha256`, checks that the `manifest.json` inside the zip has the same id and version, and then swaps the bundle into place. To update, pull to refresh on the home screen, or long-press an app's icon and choose Check for Update. Either way, Snail re-fetches the same manifest URL.
+Shell installs from a manifest URL. You can paste the URL in the app or open `shell://install?url=<manifest>`. The manifest's `bundle` can be absolute or relative to the manifest URL. Shell verifies the zip against `sha256`, checks that the `manifest.json` inside the zip has the same id and version, and then swaps the bundle into place. To update, pull to refresh on the home screen, or long-press an app's icon and choose Check for Update. Either way, Shell re-fetches the same manifest URL.
 
-App metadata comes from the app's `package.json`: `version` and the `snail` key (`id`, `name`, `icon`, `entry`, `minHostApi`). Set `minHostApi` to the bridge level the app needs: 1 for the original bridge, 2 for the embedded camera. Older Snail builds refuse to install apps that need a newer level. Set `iconBorder: true` for an icon that blends into the background, such as a white one; Snail then draws a hairline around it.
+App metadata comes from the app's `package.json`: `version` and the `shell` key (`id`, `name`, `icon`, `entry`, `minHostApi`). Set `minHostApi` to the bridge level the app needs: 1 for the original bridge, 2 for the embedded camera, 3 for Shell identity. Older Shell builds refuse to install apps that need a newer level. Set `iconBorder: true` for an icon that blends into the background, such as a white one; Shell then draws a hairline around it.
 
 ## Running apps
 
-The X button returns to the app grid. Apps that opt into background retention keep their session in memory. Tapping a running app's icon resumes the same page without reloading. A blue dot before the app name marks running apps that opted into background retention. Long-press an icon and choose **Close App** to end its session. `snail.app.close()` also ends the session. Updating or removing an app closes its running session.
+The X button returns to the app grid. Apps that opt into background retention keep their session in memory. Tapping a running app's icon resumes the same page without reloading. A blue dot before the app name marks running apps that opted into background retention. Long-press an icon and choose **Close App** to end its session. `shell.app.close()` also ends the session. Updating or removing an app closes its running session.
 
-Apps close by default when you return to the grid or switch apps. Set `snail.runsInBackground` to `true` in the app's `package.json` to keep its session open:
+Apps close by default when you return to the grid or switch apps. Set `shell.runsInBackground` to `true` in the app's `package.json` to keep its session open:
 
 ```json
 {
-  "snail": {
+  "shell": {
     "id": "example",
     "name": "Example",
     "runsInBackground": true
@@ -41,29 +42,29 @@ Apps close by default when you return to the grid or switch apps. Set `snail.run
 }
 ```
 
-The packer copies `runsInBackground` into both manifests. An omitted field or `false` closes the session when you leave it. Sessions last until explicitly closed or Snail exits. They are not restored after a restart. WebKit can throttle hidden pages, and iOS can suspend Snail in the background, so retained sessions do not guarantee continuous JavaScript execution.
+The packer copies `runsInBackground` into both manifests. An omitted field or `false` closes the session when you leave it. Sessions last until explicitly closed or Shell exits. They are not restored after a restart. WebKit can throttle hidden pages, and iOS can suspend Shell in the background, so retained sessions do not guarantee continuous JavaScript execution.
 
-Apps receive `visibility` events when shown or hidden, and when Snail enters the foreground or background. Hidden applets pause camera capture while preserving their camera settings and captured photos. Returning to an applet resumes its camera unless another applet has taken it.
+Apps receive `visibility` events when shown or hidden, and when Shell enters the foreground or background. Hidden applets pause camera capture while preserving their camera settings and captured photos. Returning to an applet resumes its camera unless another applet has taken it.
 
-## Releasing Snail
+## Releasing Shell
 
-Push a `v<version>` tag on a commit in `main`. [release-host.yml](.github/workflows/release-host.yml) builds an unsigned `Snail.ipa` and publishes it with a SideStore source. SideStore signs the IPA with your Apple ID when it installs it, so CI needs no certificate or team. Add this URL as a SideStore source to install Snail and get updates:
+Push a `v<version>` tag on a commit in `main`. [release-host.yml](.github/workflows/release-host.yml) builds an unsigned `Shell.ipa` and publishes it with a SideStore source. SideStore signs the IPA with your Apple ID when it installs it, so CI needs no certificate or team. Add this URL as a SideStore source to install Shell and get updates:
 
 ```
-https://github.com/chanyeinthaw/snail/releases/latest/download/source.json
+https://github.com/chanyeinthaw/shell/releases/latest/download/source.json
 ```
 
 ## Mini apps in other repos
 
-Use one app per repo, with a `snail` key in `package.json`:
+Use one app per repo, with a `shell` key in `package.json`:
 
 ```json
 {
   "version": "1.0.0",
-  "snail": { "id": "dev.chan.notes", "name": "Notes", "icon": "icon.png" },
+  "shell": { "id": "dev.chan.notes", "name": "Notes", "icon": "icon.png" },
   "dependencies": {
-    "@snail/sdk": "github:chanyeinthaw/snail#path:/packages/sdk",
-    "@snail/ui": "github:chanyeinthaw/snail#path:/packages/ui"
+    "@shell/sdk": "github:chanyeinthaw/shell#path:/packages/sdk",
+    "@shell/ui": "github:chanyeinthaw/shell#path:/packages/ui"
   }
 }
 ```
@@ -76,15 +77,21 @@ on: { push: { tags: ["v*"] } }
 permissions: { contents: write }
 jobs:
   release:
-    uses: chanyeinthaw/snail/.github/workflows/release-app.yml@main
+    uses: chanyeinthaw/shell/.github/workflows/release-app.yml@main
 ```
 
-Push a `v<version>` tag that matches `package.json`, then install in Snail from `https://github.com/<owner>/<repo>/releases/latest/download/manifest.json`. Updates come from the same URL.
+Push a `v<version>` tag that matches `package.json`, then install in Shell from `https://github.com/<owner>/<repo>/releases/latest/download/manifest.json`. Updates come from the same URL.
 
 ## Deep links
 
-`snail://open/<appId>/<path>` opens an app at a route. If the app is already open, it gets an `open` event instead of reloading. Notification taps follow the same route.
+`shell://open/<appId>/<path>` opens an app at a route. If the app is already open, it gets an `open` event instead of reloading. Notification taps follow the same route.
 
 ## Debugging
 
 Web views are inspectable. Open Safari, then Develop → (device) → the mini app.
+
+## Accounts
+
+Sign in from the app grid with a passkey. Shell remembers your installed apps and restores them after sign-in on another installation. Apps receive a stable user ID and short-lived identity tokens through `shell.auth`; their data stays with their own backends. See [the identity API](apps/backend/README.md) for the token contract and deployment instructions.
+
+Backend deployments use `backend-YYYY-MM-DD` tags on `main`, independently of host releases.

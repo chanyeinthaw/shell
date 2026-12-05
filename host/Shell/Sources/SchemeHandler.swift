@@ -1,8 +1,8 @@
 import UniformTypeIdentifiers
 import WebKit
 
-/// Serves `miniapp://<id>/…` from the app's bundle directory, `/_snail/…` from the host's Runtime folder
-/// and `/__snail/files/…` from the app's camera photos (one handler per app, so no app can read another's).
+/// Serves `miniapp://<id>/…` from the app's bundle directory, `/_shell/…` from the host's Runtime folder
+/// and `/__shell/files/…` from the app's camera photos (one handler per app, so no app can read another's).
 /// Extensionless paths that don't exist fall back to the entry file so client-side routing works.
 final class SchemeHandler: NSObject, WKURLSchemeHandler {
   static let scheme = "miniapp"
@@ -34,10 +34,10 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
   func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
 
   private func resolve(_ path: String) -> URL? {
-    let (base, relative) = if path.hasPrefix("/_snail/") {
-      (runtimeDir, String(path.dropFirst("/_snail/".count)))
-    } else if path.hasPrefix("/__snail/files/") {
-      (filesDir, String(path.dropFirst("/__snail/files/".count)))
+    let (base, relative) = if path.hasPrefix("/_shell/") {
+      (runtimeDir, String(path.dropFirst("/_shell/".count)))
+    } else if path.hasPrefix("/__shell/files/") {
+      (filesDir, String(path.dropFirst("/__shell/files/".count)))
     } else {
       (bundleDir, String(path.drop { $0 == "/" }))
     }

@@ -1,4 +1,4 @@
-import { snail, SnailError, type CameraOptions } from "@snail/sdk"
+import { shell, ShellError, type CameraOptions } from "@shell/sdk"
 import { useEffect, useState, type RefObject } from "react"
 
 /**
@@ -14,16 +14,16 @@ export function useCamera(options: Omit<CameraOptions, "region">, regionRef?: Re
     root.style.background = document.body.style.background = "transparent"
 
     const start = () =>
-      snail.camera
+      shell.camera
         .start({ ...options, region: regionRef?.current ?? undefined })
         .then(() => setError(undefined))
-        .catch((e: unknown) => setError(e instanceof SnailError ? `${e.code}: ${e.message}` : String(e)))
+        .catch((e: unknown) => setError(e instanceof ShellError ? `${e.code}: ${e.message}` : String(e)))
 
     void start()
-    const off = snail.on("visibility", (state) => state === "foreground" && void start())
+    const off = shell.on("visibility", (state) => state === "foreground" && void start())
     return () => {
       off()
-      void snail.camera.stop()
+      void shell.camera.stop()
       root.style.background = document.body.style.background = ""
     }
     // Options are fixed for the screen's lifetime.

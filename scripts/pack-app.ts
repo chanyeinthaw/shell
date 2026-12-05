@@ -1,5 +1,5 @@
 /**
- * Builds a mini app and packs it for Snail.
+ * Builds a mini app and packs it for Shell.
  *
  *   node scripts/pack-app.ts <app> [--out <dir>] [--tag <tag>] [--seed]
  *
@@ -13,8 +13,8 @@
  * --tag fails unless it equals `v<version>`, so a release can't ship the wrong build.
  * --seed copies the zip into host/Seed so Debug builds of the host install it on launch.
  *
- * Manifest fields come from the app's package.json: `version` plus the `snail` key (id, name, icon, entry,
- * minHostApi, iconBorder, runsInBackground). `minHostApi` defaults to 1; set it to the bridge level the app needs (2 for the camera).
+ * Manifest fields come from the app's package.json: `version` plus the `shell` key (id, name, icon, entry,
+ * minHostApi, iconBorder, runsInBackground). `minHostApi` defaults to 1; set it to the bridge level the app needs (2 for the camera, 3 for identity).
  * `iconBorder: true` draws a hairline around the icon, for icons that blend into the background.
  * `runsInBackground` defaults to false; true retains the session when returning to the home screen.
  * Also used by .github/workflows/release-app.yml for apps in other repos.
@@ -41,14 +41,14 @@ const appDir = existsSync(join(app, "package.json")) ? resolve(app) : join(root,
 
 interface AppPackage {
   version: string
-  snail?: { id: string; name: string; icon?: string; entry?: string; minHostApi?: number; iconBorder?: boolean; runsInBackground?: boolean }
+  shell?: { id: string; name: string; icon?: string; entry?: string; minHostApi?: number; iconBorder?: boolean; runsInBackground?: boolean }
 }
 const pkg = JSON.parse(readFileSync(join(appDir, "package.json"), "utf8")) as AppPackage
-if (!pkg.snail) throw new Error(`${appDir}/package.json has no "snail" key (id, name, icon)`)
+if (!pkg.shell) throw new Error(`${appDir}/package.json has no "shell" key (id, name, icon)`)
 if (values.tag && values.tag !== `v${pkg.version}`) {
   throw new Error(`tag ${values.tag} doesn't match package.json version ${pkg.version}`)
 }
-const manifest = { minHostApi: 1, runsInBackground: false, ...pkg.snail, version: pkg.version }
+const manifest = { minHostApi: 1, runsInBackground: false, ...pkg.shell, version: pkg.version }
 
 execFileSync("pnpm", ["run", "build"], { cwd: appDir, stdio: "inherit" })
 

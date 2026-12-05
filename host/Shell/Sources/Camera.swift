@@ -4,7 +4,7 @@ import UIKit
 import UniformTypeIdentifiers
 import WebKit
 
-/// Live camera beneath a mini app's web view (`snail.camera.*`).
+/// Live camera beneath a mini app's web view (`shell.camera.*`).
 ///
 /// `CameraController` lives on the main actor with the preview, region conversion and web view
 /// transparency. `CaptureSession` owns the AVFoundation objects and only touches them on its serial
@@ -22,7 +22,7 @@ import WebKit
   private static weak var running: CameraController?
 
   let preview = CameraPreviewView()
-  /// Photos for this app only; served at `/__snail/files/`, deleted on `tearDown`.
+  /// Photos for this app only; served at `/__shell/files/`, deleted on `tearDown`.
   let filesDir: URL
   private let appID: String
   private weak var webView: WKWebView?
@@ -34,7 +34,7 @@ import WebKit
   var isActive: Bool { capture != nil }
 
   nonisolated static func filesDir(for appID: String) -> URL {
-    URL.temporaryDirectory.appending(path: "snail-files/\(appID)")
+    URL.temporaryDirectory.appending(path: "shell-files/\(appID)")
   }
 
   init(appID: String, webView: WKWebView, emit: @escaping (String, [String: String]) -> Void) {
@@ -137,7 +137,7 @@ import WebKit
     let name = "\(UUID().uuidString.lowercased()).jpg"
     try photo.data.write(to: filesDir.appending(path: name))
     return [
-      "url": "\(SchemeHandler.scheme)://\(appID)/__snail/files/\(name)",
+      "url": "\(SchemeHandler.scheme)://\(appID)/__shell/files/\(name)",
       "width": photo.width,
       "height": photo.height,
     ]
@@ -206,7 +206,7 @@ nonisolated final class CaptureSession: NSObject, @unchecked Sendable {
   }
 
   let session = AVCaptureSession()
-  private let queue = DispatchQueue(label: "dev.chan.snail.camera")
+  private let queue = DispatchQueue(label: "dev.chan.shell.camera")
   private let photoOutput = AVCapturePhotoOutput()
   private let metadataOutput = AVCaptureMetadataOutput()
   private let onCode: @Sendable (String, String) -> Void

@@ -1,4 +1,4 @@
-import { snail } from "@snail/sdk"
+import { shell } from "@shell/sdk"
 import { useEffect, useRef, useState } from "react"
 import { Pill } from "./CameraScreen"
 import { useCamera } from "./useCamera"
@@ -20,8 +20,8 @@ export function ScanScreen({ scrolling, onClose }: { scrolling: boolean; onClose
 
   useEffect(
     () =>
-      snail.on("camera.code", ({ value, symbology }) => {
-        snail.haptics.notify("success")
+      shell.on("camera.code", ({ value, symbology }) => {
+        shell.haptics.notify("success")
         setCodes((prev) => [{ value, symbology, at: new Date().toLocaleTimeString() }, ...prev].slice(0, 8))
       }),
     [],

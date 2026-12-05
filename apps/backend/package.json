@@ -1,0 +1,20 @@
+{
+  "name": "@shell/backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "deploy": "tsx alchemy.run.ts"
+  },
+  "dependencies": {
+    "@simplewebauthn/browser": "^14.0.0",
+    "@simplewebauthn/server": "^14.1.0",
+    "effect": "4.2.0",
+    "hono": "^4.13.23",
+    "jose": "^6.2.19"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261202.1",
+    "esbuild": "^0.28.2"
+  }
+}

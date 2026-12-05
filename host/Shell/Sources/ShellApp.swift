@@ -1,8 +1,9 @@
+import AuthenticationServices
 import SwiftUI
 import UserNotifications
 
 @main
-struct SnailApp: App {
+struct ShellApp: App {
   @UIApplicationDelegateAdaptor private var delegate: AppDelegate
   @State private var model = AppModel.shared
   @Environment(\.scenePhase) private var scenePhase
@@ -13,7 +14,10 @@ struct SnailApp: App {
         .environment(model)
         .tint(.primary)
         .onOpenURL { model.handle(url: $0) }
-        .task { await model.installSeeds() }
+        .task {
+          await model.installSeeds()
+          await model.restoreLibrary()
+        }
         .onChange(of: scenePhase) {
           guard scenePhase != .inactive else { return }
           model.setForeground(scenePhase == .active)
@@ -26,7 +30,9 @@ struct SnailApp: App {
 @Observable final class AppModel {
   static let shared = AppModel()
 
-  let registry = Registry()
+  private(set) var registry: Registry
+  let identity: Identity
+  private(set) var syncingLibrary = false
   private(set) var sessions: [String: MiniAppSession] = [:]
   var active: MiniAppSession?
   private var foreground = true
@@ -35,7 +41,25 @@ struct SnailApp: App {
   var notice: String?
 
   init() {
-    registry.onAppWillChange = { [weak self] id in self?.close(id) }
+    let identity = Identity()
+    self.identity = identity
+    registry = Registry(accountID: identity.user?.id)
+    connectRegistry()
+  }
+
+  private func connectRegistry() {
+    let registry = registry
+    registry.onAppWillChange = { [weak self, weak registry] id in
+      guard let self, self.registry === registry else { return }
+      self.close(id)
+    }
+    registry.onInstall = { [weak self, weak registry] app in
+      guard let self, self.registry === registry, self.identity.user?.id == registry?.accountID, self.identity.user != nil else { return }
+      Task {
+        do { try await self.identity.remember(app) }
+        catch { self.error = "Couldn't save app to your library: \(error.localizedDescription)" }
+      }
+    }
   }
 
   /// Reuses an existing session; deep links deliver an `open` event without reloading it.
@@ -79,6 +103,62 @@ struct SnailApp: App {
     active?.setForeground(foreground)
   }
 
+  func signIn() async {
+    do {
+      let guestApps = registry.accountID == nil ? registry.apps : []
+      try await identity.signIn()
+      for id in Array(sessions.keys) { close(id) }
+      registry = Registry(accountID: identity.user?.id)
+      connectRegistry()
+      for app in guestApps { try await identity.remember(app) }
+      await restoreLibrary()
+    } catch let failure as ASWebAuthenticationSessionError where failure.code == .canceledLogin {
+    } catch { self.error = error.localizedDescription }
+  }
+
+  func signOut() async {
+    do {
+      try await identity.signOut()
+      for id in Array(sessions.keys) { close(id) }
+      registry = Registry()
+      connectRegistry()
+    } catch { self.error = error.localizedDescription }
+  }
+
+  /// Merge local installs into the account, then reinstall missing apps from their manifest URLs.
+  func restoreLibrary() async {
+    guard identity.user != nil, !syncingLibrary else { return }
+    let registry = registry
+    let accountID = identity.user?.id
+    syncingLibrary = true
+    defer { syncingLibrary = false }
+    do {
+      let saved = try await identity.library()
+      for app in registry.apps where app.manifestURL != nil {
+        guard identity.user?.id == accountID else { return }
+        try await identity.remember(app)
+      }
+      var failures: [String] = []
+      for app in saved where registry.app(app.id) == nil {
+        guard identity.user?.id == accountID else { return }
+        do {
+          let manifest = try await Registry.fetchManifest(app.manifestURL)
+          guard manifest.id == app.id else { throw InstallError.invalidManifest("App ID doesn't match your library") }
+          try await registry.install(manifest, from: app.manifestURL)
+        } catch { failures.append("\(app.id): \(error.localizedDescription)") }
+      }
+      if !failures.isEmpty { self.error = failures.joined(separator: "\n") }
+    } catch { self.error = "Couldn't sync your app library: \(error.localizedDescription)" }
+  }
+
+  func remove(_ app: InstalledApp) async {
+    let registry = registry
+    do {
+      if identity.user != nil { try await identity.forget(app.id) }
+      await registry.uninstall(app)
+    } catch { self.error = error.localizedDescription }
+  }
+
   /// A manifest that can't be fetched alerts; after that, progress and failures show on the app's tile.
   func install(from url: URL) async {
     let manifest: Manifest
@@ -87,9 +167,9 @@ struct SnailApp: App {
     _ = try? await registry.install(manifest, from: url)
   }
 
-  /// `snail://open/<appId>/<path>` and `snail://install?url=<manifest>`.
+  /// `shell://open/<appId>/<path>` and `shell://install?url=<manifest>`.
   func handle(url: URL) {
-    guard url.scheme == "snail" else { return }
+    guard url.scheme == "shell" else { return }
     switch url.host() {
     case "open":
       var parts = url.path(percentEncoded: false).split(separator: "/", maxSplits: 1).map(String.init)
