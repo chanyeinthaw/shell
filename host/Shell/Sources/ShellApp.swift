@@ -1,3 +1,4 @@
+import CoreText
 import AuthenticationServices
 import SwiftUI
 import UserNotifications
@@ -10,18 +11,24 @@ struct ShellApp: App {
 
   var body: some Scene {
     WindowGroup {
-      HomeView()
-        .environment(model)
-        .tint(.primary)
-        .onOpenURL { model.handle(url: $0) }
-        .task {
-          await model.installSeeds()
-          await model.restoreLibrary()
+      Group {
+        if model.identity.user == nil {
+          SignInView()
+        } else {
+          HomeView()
+            .task {
+              await model.installSeeds()
+              await model.restoreLibrary()
+            }
         }
-        .onChange(of: scenePhase) {
-          guard scenePhase != .inactive else { return }
-          model.setForeground(scenePhase == .active)
-        }
+      }
+      .environment(model)
+      .tint(.primary)
+      .onOpenURL { model.handle(url: $0) }
+      .onChange(of: scenePhase) {
+        guard scenePhase != .inactive else { return }
+        model.setForeground(scenePhase == .active)
+      }
     }
   }
 }
@@ -104,6 +111,7 @@ struct ShellApp: App {
   }
 
   func signIn() async {
+    error = nil
     do {
       let guestApps = registry.accountID == nil ? registry.apps : []
       try await identity.signIn()
@@ -203,6 +211,12 @@ struct ShellApp: App {
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
   func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
     UNUserNotificationCenter.current().delegate = self
+    // The Geist files mini apps get at /_shell/fonts are also used by native screens styled like @shell/ui.
+    for name in ["Geist", "GeistMono"] {
+      if let url = Bundle.main.resourceURL?.appending(path: "Runtime/fonts/\(name).woff2") {
+        CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+      }
+    }
     return true
   }
 

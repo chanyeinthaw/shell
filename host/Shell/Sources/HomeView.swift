@@ -86,15 +86,10 @@ struct HomeView: View {
         ToolbarItem(placement: .topBarLeading) { BrandTitle() }
           .hidingSharedBackground()
         ToolbarItem(placement: .topBarTrailing) {
-          if model.identity.user != nil {
-            Menu("Account", systemImage: "person.crop.circle") {
-              Button("Sync Apps", systemImage: "arrow.triangle.2.circlepath") { Task { await model.restoreLibrary() } }
-                .disabled(model.syncingLibrary)
-              Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right") { Task { await model.signOut() } }
-            }
-          } else {
-            Button("Sign In") { Task { await model.signIn() } }
-              .disabled(model.identity.signingIn)
+          Menu("Account", systemImage: "person.crop.circle") {
+            Button("Sync Apps", systemImage: "arrow.triangle.2.circlepath") { Task { await model.restoreLibrary() } }
+              .disabled(model.syncingLibrary)
+            Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right") { Task { await model.signOut() } }
           }
         }
         ToolbarItem(placement: .primaryAction) {
