@@ -29,6 +29,35 @@ nonisolated enum InstallError: LocalizedError {
 @Observable final class Registry {
   private(set) var apps: [InstalledApp] = []
 
+  /// Installs and updates in flight, keyed by app id. Home screen tiles render these.
+  private(set) var activities: [String: Activity] = [:]
+  /// Installs and updates that failed, keyed by app id, until retried or dismissed.
+  private(set) var failures: [String: Failure] = [:]
+  @ObservationIgnored private var tasks: [String: Task<InstalledApp, any Error>] = [:]
+
+  nonisolated enum Phase: Equatable, Sendable {
+    case waiting
+    /// Fraction downloaded, or `nil` when the server sends no length.
+    case downloading(Double?)
+    case installing
+  }
+
+  /// What a tile needs while an app downloads: enough to draw it before it's installed.
+  nonisolated struct Activity: Equatable, Sendable {
+    var manifest: Manifest
+    var manifestURL: URL
+    var phase: Phase
+    /// Release folders ship the icon next to manifest.json, so it resolves against the manifest URL.
+    var iconURL: URL? { manifest.icon.flatMap { URL(string: $0, relativeTo: manifestURL)?.absoluteURL } }
+  }
+
+  nonisolated struct Failure: Equatable, Sendable {
+    var manifest: Manifest
+    var manifestURL: URL
+    var reason: String
+    var iconURL: URL? { manifest.icon.flatMap { URL(string: $0, relativeTo: manifestURL)?.absoluteURL } }
+  }
+
   private let root = URL.applicationSupportDirectory.appending(path: "Snail")
   private var indexURL: URL { root.appending(path: "registry.json") }
 
@@ -48,9 +77,27 @@ nonisolated enum InstallError: LocalizedError {
   }
 
   /// Installs a manifest already fetched with `fetchManifest`, e.g. after previewing it.
+  /// Shows on the app's tile while it runs; joins an install of the same app already in flight.
+  /// Throws `CancellationError` when cancelled from the tile.
   @discardableResult
   func install(_ remote: Manifest, from manifestURL: URL) async throws -> InstalledApp {
-    try await download(remote, manifestURL: manifestURL)
+    if let running = tasks[remote.id] { return try await running.value }
+    failures[remote.id] = nil
+    activities[remote.id] = Activity(manifest: remote, manifestURL: manifestURL, phase: .waiting)
+    let task = Task { try await download(remote, manifestURL: manifestURL) }
+    tasks[remote.id] = task
+    defer {
+      tasks[remote.id] = nil
+      activities[remote.id] = nil
+    }
+    do {
+      return try await task.value
+    } catch is CancellationError {
+      throw CancellationError()
+    } catch {
+      failures[remote.id] = Failure(manifest: remote, manifestURL: manifestURL, reason: error.localizedDescription)
+      throw error
+    }
   }
 
   /// Installs a newer version if the manifest URL advertises one. Returns whether it did.
@@ -58,8 +105,22 @@ nonisolated enum InstallError: LocalizedError {
     guard let manifestURL = app.manifestURL else { return false }
     let remote = try await Self.fetchManifest(manifestURL)
     guard remote.version.compare(app.manifest.version, options: .numeric) == .orderedDescending else { return false }
-    try await download(remote, manifestURL: manifestURL)
+    try await install(remote, from: manifestURL)
     return true
+  }
+
+  /// Stops an install or update; the installed version, if any, stays as it was.
+  func cancel(_ id: String) {
+    tasks[id]?.cancel()
+  }
+
+  func retry(_ id: String) async throws {
+    guard let failure = failures[id] else { return }
+    try await install(failure.manifest, from: failure.manifestURL)
+  }
+
+  func dismissFailure(_ id: String) {
+    failures[id] = nil
   }
 
   /// Installs a zip shipped inside the host (debug seeds). Skips it when the installed copy is identical.
@@ -92,7 +153,11 @@ nonisolated enum InstallError: LocalizedError {
     guard let bundle = remote.bundle, let bundleURL = URL(string: bundle, relativeTo: manifestURL)?.absoluteURL else {
       throw InstallError.invalidManifest("missing bundle URL")
     }
-    let data = try await Self.get(bundleURL)
+    let data = try await Self.get(bundleURL) { [weak self] fraction in
+      self?.activities[remote.id]?.phase = .downloading(fraction)
+    }
+    activities[remote.id]?.phase = .installing
+    try Task.checkCancellation()
     let sha = Self.sha256(data)
     if let expected = remote.sha256, expected.lowercased() != sha { throw InstallError.checksumMismatch }
 
@@ -100,6 +165,11 @@ nonisolated enum InstallError: LocalizedError {
     guard inner.id == remote.id, inner.version == remote.version else {
       try? FileManager.default.removeItem(at: dir)
       throw InstallError.invalidManifest("bundle is \(inner.id)@\(inner.version), manifest says \(remote.id)@\(remote.version)")
+    }
+    // Last chance to cancel; past this point the swap is quick and not interruptible.
+    if Task.isCancelled {
+      try? FileManager.default.removeItem(at: dir)
+      throw CancellationError()
     }
     return try commit(staged: dir, manifest: inner, manifestURL: manifestURL, sha256: sha)
   }
@@ -155,6 +225,31 @@ nonisolated enum InstallError: LocalizedError {
     let (data, response) = try await URLSession.shared.data(for: request)
     let status = (response as? HTTPURLResponse)?.statusCode ?? 200
     guard (200..<300).contains(status) else { throw InstallError.badStatus(status, url) }
+    return data
+  }
+
+  /// Streams `url` off the main actor, reporting the fraction received (or `nil` without a
+  /// Content-Length) about every 1%. Cancelling the calling task cancels the request.
+  @concurrent private nonisolated static func get(_ url: URL, progress: @escaping @MainActor @Sendable (Double?) -> Void) async throws -> Data {
+    var request = URLRequest(url: url)
+    request.cachePolicy = .reloadIgnoringLocalCacheData
+    let (bytes, response) = try await URLSession.shared.bytes(for: request)
+    let status = (response as? HTTPURLResponse)?.statusCode ?? 200
+    guard (200..<300).contains(status) else { throw InstallError.badStatus(status, url) }
+
+    let expected = response.expectedContentLength > 0 ? Int(response.expectedContentLength) : nil
+    await progress(expected == nil ? nil : 0)
+    var data = Data()
+    if let expected { data.reserveCapacity(expected) }
+    let step = max((expected ?? 0) / 100, 16 * 1024)
+    var nextReport = step
+    for try await byte in bytes {
+      data.append(byte)
+      if let expected, data.count >= nextReport {
+        nextReport += step
+        await progress(min(Double(data.count) / Double(expected), 1))
+      }
+    }
     return data
   }
 

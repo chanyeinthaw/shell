@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Sheet behind the home screen's + button. Typing or pasting a manifest URL previews the app
-/// (icon, name, version, install state); Install then downloads that exact manifest and opens the app.
+/// (icon, name, version, install state). Install closes the sheet and the download continues on the
+/// app's home screen tile, like the App Store; Open opens an app that's already up to date.
 struct InstallSheet: View {
   /// Called with the app to open. The presenter opens it after the sheet is gone,
   /// since a full-screen cover can't present while the sheet is dismissing.
@@ -11,8 +12,6 @@ struct InstallSheet: View {
   @Environment(\.dismiss) private var dismiss
   @State private var text = ""
   @State private var preview = Preview.idle
-  @State private var installing = false
-  @State private var installError: String?
   @FocusState private var focused: Bool
 
   enum Preview: Equatable {
@@ -27,7 +26,6 @@ struct InstallSheet: View {
   }
 
   private var error: String? {
-    if let installError { return installError }
     if case let .failed(message) = preview { return message }
     return nil
   }
@@ -66,11 +64,9 @@ struct InstallSheet: View {
     }
     .padding(24)
     .animation(.snappy, value: preview)
-    .animation(.snappy, value: installError)
     .presentationDetents([.height(isLoaded ? 380 : 280)])
     .presentationDragIndicator(.visible)
     .presentationCornerRadius(32)
-    .interactiveDismissDisabled(installing)
     .onAppear { focused = true }
     .task(id: url) { await load() }
   }
@@ -123,21 +119,17 @@ struct InstallSheet: View {
     }
 
     return Button { Task { await install() } } label: {
-      ZStack {
-        Text(label).opacity(installing ? 0 : 1)
-        if installing { ProgressView().tint(Color(.systemBackground)) }
-      }
+      Text(label)
       .font(.headline)
       .frame(maxWidth: .infinity, minHeight: 56)
       .foregroundStyle(Color(.systemBackground))
       .background(Color.primary.opacity(enabled ? 1 : 0.25), in: .capsule)
     }
-    .disabled(!enabled || installing)
+    .disabled(!enabled)
   }
 
   /// Debounced manifest fetch; `.task(id:)` cancels it when the URL changes.
   private func load() async {
-    installError = nil
     guard let url else { return preview = .idle }
     preview = .loading
     do {
@@ -150,21 +142,15 @@ struct InstallSheet: View {
   }
 
   private func install() async {
-    guard case let .loaded(manifest, manifestURL) = preview, !installing else { return }
+    guard case let .loaded(manifest, manifestURL) = preview else { return }
     if let app = model.registry.app(manifest.id), manifest.version.compare(app.manifest.version, options: .numeric) != .orderedDescending {
       onFinish(app.id)
       return dismiss()
     }
-    installing = true
-    installError = nil
-    defer { installing = false }
-    do {
-      let app = try await model.registry.install(manifest, from: manifestURL)
-      onFinish(app.id)
-      dismiss()
-    } catch {
-      installError = error.localizedDescription
-    }
+    // Progress, cancel and failures show on the tile; the task outlives the sheet.
+    let registry = model.registry
+    Task { _ = try? await registry.install(manifest, from: manifestURL) }
+    dismiss()
   }
 }
 

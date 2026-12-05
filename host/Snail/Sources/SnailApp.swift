@@ -32,6 +32,8 @@ struct SnailApp: App {
     if let active, active.app.id == appID {
       return active.emit("open", ["path": path])
     }
+    // Like the Home Screen: an app that's downloading or installing can't be opened yet.
+    guard registry.activities[appID] == nil else { return }
     guard let app = registry.app(appID) else { return error = "\(appID) isn't installed" }
     close()
     let session = MiniAppSession(app: app, bundleDir: registry.bundleDir(for: app.id), path: path)
@@ -44,9 +46,12 @@ struct SnailApp: App {
     active = nil
   }
 
+  /// A manifest that can't be fetched alerts; after that, progress and failures show on the app's tile.
   func install(from url: URL) async {
-    do { try await registry.install(from: url) }
-    catch { self.error = error.localizedDescription }
+    let manifest: Manifest
+    do { manifest = try await Registry.fetchManifest(url) }
+    catch { return self.error = error.localizedDescription }
+    _ = try? await registry.install(manifest, from: url)
   }
 
   /// `snail://open/<appId>/<path>` and `snail://install?url=<manifest>`.

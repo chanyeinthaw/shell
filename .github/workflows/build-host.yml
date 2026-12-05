@@ -1,0 +1,23 @@
+# Compiles the host on every push to main that touches it, without publishing anything.
+# Releases still come from v* tags (release-host.yml).
+name: Build Snail
+
+on:
+  push:
+    branches: [main]
+    paths: ["host/**", ".github/workflows/build-host.yml"]
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          cd host && xcodegen generate
+      - name: Build
+        run: |
+          xcodebuild -project host/Snail.xcodeproj -scheme Snail -configuration Release \
+            -destination generic/platform=iOS -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build
