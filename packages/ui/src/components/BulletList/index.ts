@@ -3,4 +3,4 @@ export {
   BulletListItem,
   type BulletListProps,
   type BulletListItemProps,
-} from "./BulletList";
+} from './BulletList'

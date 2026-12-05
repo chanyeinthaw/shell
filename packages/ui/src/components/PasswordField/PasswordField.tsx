@@ -1,21 +1,21 @@
-"use client";
+'use client'
 
-import haptics from "../../lib/haptics";
-import { forwardRef, useState } from "react";
+import haptics from '../../lib/haptics'
+import { forwardRef, useState } from 'react'
 
-import { Eye } from "../Icons/Eye";
-import { EyeClosed } from "../Icons/EyeClosed";
-import { Input, type InputProps } from "../Input";
+import { Eye } from '../Icons/Eye'
+import { EyeClosed } from '../Icons/EyeClosed'
+import { Input, type InputProps } from '../Input'
 
-interface PasswordFieldProps extends Omit<InputProps, "startAdornment"> {
+interface PasswordFieldProps extends Omit<InputProps, 'startAdornment'> {
   /**
    * If true, the input will display in an error state with error styling
    */
-  error?: boolean;
+  error?: boolean
   /**
    * If true, the input will display in a valid state with success styling
    */
-  isValid?: boolean;
+  isValid?: boolean
 }
 
 const PasswordField = forwardRef<HTMLInputElement, PasswordFieldProps>(
@@ -23,17 +23,17 @@ const PasswordField = forwardRef<HTMLInputElement, PasswordFieldProps>(
     {
       isValid,
       disabled,
-      type = "password",
-      autoComplete = "current-password",
-      spellCheck = "false",
-      inputMode = "text",
-      autoCapitalize = "off",
-      autoCorrect = "off",
+      type = 'password',
+      autoComplete = 'current-password',
+      spellCheck = 'false',
+      inputMode = 'text',
+      autoCapitalize = 'off',
+      autoCorrect = 'off',
       ...props
     },
     ref,
   ) => {
-    const [showPassword, setShowPassword] = useState(false);
+    const [showPassword, setShowPassword] = useState(false)
     return (
       <Input
         {...props}
@@ -44,25 +44,25 @@ const PasswordField = forwardRef<HTMLInputElement, PasswordFieldProps>(
           <button
             type="button"
             onClick={() => {
-              setShowPassword(!showPassword);
-              haptics.impact("light");
+              setShowPassword(!showPassword)
+              haptics.impact('light')
             }}
           >
             {showPassword ? <EyeClosed /> : <Eye />}
           </button>
         }
-        type={showPassword ? "text" : "password"}
+        type={showPassword ? 'text' : 'password'}
         autoComplete={autoComplete}
         spellCheck={spellCheck}
         inputMode={inputMode}
         autoCapitalize={autoCapitalize}
         autoCorrect={autoCorrect}
       />
-    );
+    )
   },
-);
+)
 
-PasswordField.displayName = "PasswordField";
+PasswordField.displayName = 'PasswordField'
 
-export { PasswordField };
-export type { PasswordFieldProps };
+export { PasswordField }
+export type { PasswordFieldProps }

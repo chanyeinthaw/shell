@@ -1,1 +1,1 @@
-export { Pill, type PillProps } from "./Pill";
+export { Pill, type PillProps } from './Pill'

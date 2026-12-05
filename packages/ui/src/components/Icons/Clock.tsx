@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from "react";
+import type { HTMLAttributes } from 'react'
 
 export function Clock(props: HTMLAttributes<SVGElement>) {
   return (
@@ -19,5 +19,5 @@ export function Clock(props: HTMLAttributes<SVGElement>) {
         strokeLinejoin="round"
       />
     </svg>
-  );
+  )
 }

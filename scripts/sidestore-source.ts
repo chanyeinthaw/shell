@@ -5,33 +5,33 @@
  *   node scripts/sidestore-source.ts --version 0.2.0 --build 12 --ipa Shell.ipa \
  *     --download-url <url to Shell.ipa> --icon-url <url> --out source.json
  */
-import { statSync, writeFileSync } from "node:fs"
-import { parseArgs } from "node:util"
+import { statSync, writeFileSync } from 'node:fs'
+import { parseArgs } from 'node:util'
 
 const { values } = parseArgs({
   options: {
-    version: { type: "string" },
-    build: { type: "string" },
-    ipa: { type: "string" },
-    "download-url": { type: "string" },
-    "icon-url": { type: "string" },
-    out: { type: "string" },
+    version: { type: 'string' },
+    build: { type: 'string' },
+    ipa: { type: 'string' },
+    'download-url': { type: 'string' },
+    'icon-url': { type: 'string' },
+    out: { type: 'string' },
   },
 })
-const { version, build, ipa, "download-url": downloadURL, "icon-url": iconURL, out } = values
+const { version, build, ipa, 'download-url': downloadURL, 'icon-url': iconURL, out } = values
 if (!version || !build || !ipa || !downloadURL || !iconURL || !out) {
-  throw new Error("usage: --version --build --ipa --download-url --icon-url --out are all required")
+  throw new Error('usage: --version --build --ipa --download-url --icon-url --out are all required')
 }
 
 const source = {
-  name: "Shell",
-  identifier: "dev.chan.shell.source",
+  name: 'Shell',
+  identifier: 'dev.chan.shell.source',
   apps: [
     {
-      name: "Shell",
-      bundleIdentifier: "dev.chan.shell",
-      developerName: "Chan",
-      localizedDescription: "Host for personal web mini apps.",
+      name: 'Shell',
+      bundleIdentifier: 'dev.chan.shell',
+      developerName: 'Chan',
+      localizedDescription: 'Host for personal web mini apps.',
       iconURL,
       versions: [
         {
@@ -40,14 +40,14 @@ const source = {
           date: new Date().toISOString(),
           downloadURL,
           size: statSync(ipa).size,
-          minOSVersion: "17.0",
+          minOSVersion: '17.0',
         },
       ],
       appPermissions: {
         entitlements: [],
         privacy: {
-          NSCameraUsageDescription: "Mini apps can use the camera.",
-          NSFaceIDUsageDescription: "Mini apps can ask you to confirm with Face ID.",
+          NSCameraUsageDescription: 'Mini apps can use the camera.',
+          NSFaceIDUsageDescription: 'Mini apps can ask you to confirm with Face ID.',
         },
       },
     },

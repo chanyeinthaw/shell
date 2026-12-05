@@ -8,7 +8,7 @@ export {
   AlertDialogFooter,
   AlertDialogTitle,
   AlertDialogDescription,
-} from "./AlertDialog";
+} from './AlertDialog'
 
 export type {
   AlertDialogProps,
@@ -20,4 +20,4 @@ export type {
   AlertDialogCloseProps,
   WithFadeFromProps,
   WithoutFadeFromProps,
-} from "./types";
+} from './types'

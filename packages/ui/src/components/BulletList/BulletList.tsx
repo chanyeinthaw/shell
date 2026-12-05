@@ -1,30 +1,30 @@
-import { cn } from "../../lib/utils";
-import { type ComponentProps, type ReactElement, type ReactNode, forwardRef } from "react";
+import { cn } from '../../lib/utils'
+import { type ComponentProps, type ReactElement, type ReactNode, forwardRef } from 'react'
 
-import { Typography } from "../Typography";
+import { Typography } from '../Typography'
 
-interface BulletListProps extends ComponentProps<"div"> {
+interface BulletListProps extends ComponentProps<'div'> {
   /**
    * Children should be BulletListItem components, but any ReactNode is accepted for compatibility
    */
-  children: ReactElement<BulletListItemProps>[] | ReactElement<BulletListItemProps>;
+  children: ReactElement<BulletListItemProps>[] | ReactElement<BulletListItemProps>
 }
 
 const BulletList = forwardRef<HTMLDivElement, BulletListProps>(
   ({ children, className, ...props }, ref) => {
     return (
-      <div ref={ref} className={cn("grid gap-y-5 content-start", className)} {...props}>
+      <div ref={ref} className={cn('grid gap-y-5 content-start', className)} {...props}>
         {children}
       </div>
-    );
+    )
   },
-);
+)
 
-BulletList.displayName = "BulletList";
+BulletList.displayName = 'BulletList'
 
-interface BulletListItemProps extends ComponentProps<"div"> {
-  children?: ReactNode;
-  bulletPoint: ReactNode;
+interface BulletListItemProps extends ComponentProps<'div'> {
+  children?: ReactNode
+  bulletPoint: ReactNode
 }
 
 const BulletListItem = forwardRef<HTMLDivElement, BulletListItemProps>(
@@ -32,17 +32,17 @@ const BulletListItem = forwardRef<HTMLDivElement, BulletListItemProps>(
     return (
       <div
         ref={ref}
-        className={cn("grid grid-cols-[auto_1fr] gap-x-3 items-center", className)}
+        className={cn('grid grid-cols-[auto_1fr] gap-x-3 items-center', className)}
         {...props}
       >
         {bulletPoint}
         <Typography className="text-gray-500">{children}</Typography>
       </div>
-    );
+    )
   },
-);
+)
 
-BulletListItem.displayName = "BulletListItem";
+BulletListItem.displayName = 'BulletListItem'
 
-export { BulletList, BulletListItem };
-export type { BulletListProps, BulletListItemProps };
+export { BulletList, BulletListItem }
+export type { BulletListProps, BulletListItemProps }

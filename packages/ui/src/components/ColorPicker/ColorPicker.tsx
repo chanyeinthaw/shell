@@ -1,20 +1,22 @@
-import { withHaptics } from "../../lib/haptics";
-import * as RadioGroup from "@radix-ui/react-radio-group";
-import type { RadioGroupProps as RadixRadioGroupProps } from "@radix-ui/react-radio-group";
-import { forwardRef } from "react";
+import { withHaptics } from '../../lib/haptics'
+import * as RadioGroup from '@radix-ui/react-radio-group'
+import type { RadioGroupProps as RadixRadioGroupProps } from '@radix-ui/react-radio-group'
+import { forwardRef } from 'react'
 
-interface ColorPickerItemProps extends Omit<RadioGroup.RadioGroupItemProps, "value"> {
-  value: string;
+interface ColorPickerItemProps extends Omit<RadioGroup.RadioGroupItemProps, 'value'> {
+  value: string
 }
 
-interface ColorPickerGroupProps
-  extends Omit<RadixRadioGroupProps, "value" | "onValueChange" | "onChange"> {
+interface ColorPickerGroupProps extends Omit<
+  RadixRadioGroupProps,
+  'value' | 'onValueChange' | 'onChange'
+> {
   /** The currently selected color value */
-  value?: string;
+  value?: string
   /** ColorPickerItem components to render as options */
-  children: React.ReactNode;
+  children: React.ReactNode
   /** Callback fired when the selected color changes */
-  onChange?: (value: string) => void;
+  onChange?: (value: string) => void
 }
 
 const ColorPickerItem = forwardRef<HTMLButtonElement, ColorPickerItemProps>(
@@ -31,9 +33,9 @@ const ColorPickerItem = forwardRef<HTMLButtonElement, ColorPickerItemProps>(
       >
         <RadioGroup.Indicator className="size-11 rounded-full bg-transparent border-2 border-gray-0" />
       </RadioGroup.Item>
-    );
+    )
   },
-);
+)
 
 const ColorPickerGroup = forwardRef<HTMLDivElement, ColorPickerGroupProps>(
   ({ value, onChange, children, ...props }, ref) => {
@@ -47,9 +49,9 @@ const ColorPickerGroup = forwardRef<HTMLDivElement, ColorPickerGroupProps>(
       >
         {children}
       </RadioGroup.Root>
-    );
+    )
   },
-);
+)
 
-export { ColorPickerGroup, ColorPickerItem };
-export type { ColorPickerGroupProps, ColorPickerItemProps };
+export { ColorPickerGroup, ColorPickerItem }
+export type { ColorPickerGroupProps, ColorPickerItemProps }

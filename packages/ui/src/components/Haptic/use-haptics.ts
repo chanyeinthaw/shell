@@ -1,7 +1,7 @@
-import haptics from "../../lib/haptics";
+import haptics from '../../lib/haptics'
 
 function useHaptics() {
-  return haptics;
+  return haptics
 }
 
-export { useHaptics };
+export { useHaptics }

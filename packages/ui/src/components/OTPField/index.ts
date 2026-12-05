@@ -1,1 +1,1 @@
-export { OTPField, type OTPFieldProps } from "./OTPField";
+export { OTPField, type OTPFieldProps } from './OTPField'

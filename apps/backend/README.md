@@ -15,16 +15,18 @@ Accounts have a stable UUID. There are no passwords, email addresses, or account
 Apps that use identity declare `minHostApi: 3` in their `shell` package metadata.
 
 ```ts
-import { shell } from "@shell/sdk"
+import { Shell } from '@shell/sdk'
 
-const user = await shell.auth.user()
-const { token } = await shell.auth.getToken()
-await fetch("https://your-app.example/api", {
-  headers: { Authorization: `Bearer ${token}` },
-})
+const program = Effect.gen(function* () {
+  const shell = yield* Shell.Shell
+  const { token } = yield* shell.auth.token
+  // call your backend with `Authorization: Bearer ${token}`
+}).pipe(Effect.provide(Shell.live))
 ```
 
-`auth.user()` returns `{ id }` or `null`. `auth.getToken()` requires sign-in and returns `{ token, expiresAt, user }`. Tokens expire after five minutes; request another token when needed. The native bridge supplies the app ID. The app cannot request a different audience or access Shell's login session.
+Without Effect, use the Promise API: `import { shell } from '@shell/sdk/promise'`, then `await shell.auth.getToken()`.
+
+`auth.user` gives `Option<{ id }>` (`null` in the Promise API). `auth.token` requires sign-in and returns `{ token, expiresAt, user }`. Tokens expire after five minutes; request another token when needed. The native bridge supplies the app ID. The app cannot request a different audience or access Shell's login session.
 
 An app backend verifies the token's signature, issuer, expiration, and its own app ID as the audience:
 

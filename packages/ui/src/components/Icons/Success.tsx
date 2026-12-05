@@ -1,10 +1,10 @@
-import { cn } from "../../lib/utils";
+import { cn } from '../../lib/utils'
 
 interface SuccessProps {
   /**
    * Additional CSS classes to apply to the icon
    */
-  className?: string;
+  className?: string
 }
 
 export const Success = ({ className }: SuccessProps) => {
@@ -15,7 +15,7 @@ export const Success = ({ className }: SuccessProps) => {
       viewBox="0 0 25 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={cn("size-6 text-success-600", className)}
+      className={cn('size-6 text-success-600', className)}
     >
       <rect x="0.5" width="24" height="24" rx="12" fill="currentColor" />
       <rect
@@ -35,11 +35,7 @@ export const Success = ({ className }: SuccessProps) => {
         stroke="url(#paint1_linear_578_332)"
         strokeWidth="0.272727"
       />
-      <path
-        d="M8.54541 12.4091L10.7272 14.5909L16.1818 9.13633"
-        stroke="white"
-        strokeWidth="1.5"
-      />
+      <path d="M8.54541 12.4091L10.7272 14.5909L16.1818 9.13633" stroke="white" strokeWidth="1.5" />
       <defs>
         <radialGradient
           id="paint0_radial_578_332"
@@ -65,5 +61,5 @@ export const Success = ({ className }: SuccessProps) => {
         </linearGradient>
       </defs>
     </svg>
-  );
-};
+  )
+}

@@ -10,3 +10,6 @@ host/Seed/*.zip
 .env
 .env.*
 .generated
+.vite-plus
+*.tsbuildinfo
+.vite-hooks/_

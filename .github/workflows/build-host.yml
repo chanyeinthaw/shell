@@ -5,7 +5,7 @@ name: Build Shell
 on:
   push:
     branches: [main]
-    paths: ["host/**", ".github/workflows/build-host.yml"]
+    paths: ['host/**', '.github/workflows/build-host.yml']
 
 jobs:
   build:

@@ -1,192 +1,177 @@
-import { cva } from "class-variance-authority";
-import { type PropsWithChildren, forwardRef } from "react";
+import { cva } from 'class-variance-authority'
+import { type PropsWithChildren, forwardRef } from 'react'
 
-import { cn } from "../../lib/utils";
+import { cn } from '../../lib/utils'
 
 interface TypographyProps extends React.HTMLAttributes<HTMLElement> {
   /**
    * The HTML element to render the typography as
    * @default "p"
    */
-  as?:
-    | "p"
-    | "h1"
-    | "h2"
-    | "h3"
-    | "h4"
-    | "h5"
-    | "h6"
-    | "span"
-    | "small"
-    | "strong"
-    | "div"
-    | "em";
+  as?: 'p' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'span' | 'small' | 'strong' | 'div' | 'em'
 }
 
 export interface TypographyNumberProps extends TypographyProps {
-  variant?: "number";
-  level?: 1 | 2 | 3 | 4 | 5;
+  variant?: 'number'
+  level?: 1 | 2 | 3 | 4 | 5
 }
 
 export interface TypographyCommonProps extends TypographyProps {
-  variant?: "heading" | "subtitle" | "body";
-  level?: 1 | 2 | 3 | 4;
+  variant?: 'heading' | 'subtitle' | 'body'
+  level?: 1 | 2 | 3 | 4
 }
 
 export interface TypographyLabelProps extends TypographyProps {
-  variant?: "label";
-  level?: 1 | 2;
+  variant?: 'label'
+  level?: 1 | 2
 }
 
 export interface TypographyDisplayProps extends TypographyProps {
-  variant?: "display";
-  level?: 1;
+  variant?: 'display'
+  level?: 1
 }
 
 export type TypographyComponentProps =
   | TypographyNumberProps
   | TypographyCommonProps
   | TypographyLabelProps
-  | TypographyDisplayProps;
+  | TypographyDisplayProps
 
-export const typographyVariants = cva("font-sans antialiased", {
+export const typographyVariants = cva('font-sans antialiased', {
   variants: {
     variant: {
-      display: "font-semibold leading-narrow tracking-[-0.02em]",
-      heading: "font-semibold leading-narrow tracking-[-0.01em]",
-      subtitle: "font-medium leading-narrow",
-      label: "font-semibold leading-narrow",
-      body: "font-normal leading-compact",
-      number: "font-semibold leading-narrow",
+      display: 'font-semibold leading-narrow tracking-[-0.02em]',
+      heading: 'font-semibold leading-narrow tracking-[-0.01em]',
+      subtitle: 'font-medium leading-narrow',
+      label: 'font-semibold leading-narrow',
+      body: 'font-normal leading-compact',
+      number: 'font-semibold leading-narrow',
     },
     level: {
-      1: "",
-      2: "",
-      3: "",
-      4: "",
-      5: "",
-      6: "",
+      1: '',
+      2: '',
+      3: '',
+      4: '',
+      5: '',
+      6: '',
     },
   },
   compoundVariants: [
     // Display
     {
-      variant: "display",
+      variant: 'display',
       level: 1,
-      className: "text-7xl",
+      className: 'text-7xl',
     },
     // Heading
     {
-      variant: "heading",
+      variant: 'heading',
       level: 1,
-      className: "text-4xl",
+      className: 'text-4xl',
     },
     {
-      variant: "heading",
+      variant: 'heading',
       level: 2,
-      className: "text-3xl",
+      className: 'text-3xl',
     },
     {
-      variant: "heading",
+      variant: 'heading',
       level: 3,
-      className: "text-2xl",
+      className: 'text-2xl',
     },
     {
-      variant: "heading",
+      variant: 'heading',
       level: 4,
-      className: "text-[1.375rem]",
+      className: 'text-[1.375rem]',
     },
     // Subtitle
     {
-      variant: "subtitle",
+      variant: 'subtitle',
       level: 1,
-      className: "text-lg",
+      className: 'text-lg',
     },
     {
-      variant: "subtitle",
+      variant: 'subtitle',
       level: 2,
-      className: "text-base",
+      className: 'text-base',
     },
     {
-      variant: "subtitle",
+      variant: 'subtitle',
       level: 3,
-      className: "text-sm",
+      className: 'text-sm',
     },
     {
-      variant: "subtitle",
+      variant: 'subtitle',
       level: 4,
-      className: "text-xs",
+      className: 'text-xs',
     },
     // Label
     {
-      variant: "label",
+      variant: 'label',
       level: 1,
-      className: "text-base",
+      className: 'text-base',
     },
     {
-      variant: "label",
+      variant: 'label',
       level: 2,
-      className: "text-sm",
+      className: 'text-sm',
     },
     // Body
     {
-      variant: "body",
+      variant: 'body',
       level: 1,
-      className: "text-lg",
+      className: 'text-lg',
     },
     {
-      variant: "body",
+      variant: 'body',
       level: 2,
-      className: "text-base",
+      className: 'text-base',
     },
     {
-      variant: "body",
+      variant: 'body',
       level: 3,
-      className: "text-sm",
+      className: 'text-sm',
     },
     {
-      variant: "body",
+      variant: 'body',
       level: 4,
-      className: "text-xs",
+      className: 'text-xs',
     },
     // Number
     {
-      variant: "number",
+      variant: 'number',
       level: 1,
-      className: "text-6xl tracking-[-0.01em]",
+      className: 'text-6xl tracking-[-0.01em]',
     },
     {
-      variant: "number",
+      variant: 'number',
       level: 2,
-      className: "text-5xl tracking-[-0.02em]",
+      className: 'text-5xl tracking-[-0.02em]',
     },
     {
-      variant: "number",
+      variant: 'number',
       level: 3,
-      className: "text-3xl tracking-[-0.01em]",
+      className: 'text-3xl tracking-[-0.01em]',
     },
     {
-      variant: "number",
+      variant: 'number',
       level: 4,
-      className: "text-xl tracking-[-0.02em]",
+      className: 'text-xl tracking-[-0.02em]',
     },
     {
-      variant: "number",
+      variant: 'number',
       level: 5,
-      className: "text-base tracking-[-0.02em]",
+      className: 'text-base tracking-[-0.02em]',
     },
   ],
   defaultVariants: {
-    variant: "body",
+    variant: 'body',
     level: 2,
   },
-});
+})
 
 const Typography = forwardRef<HTMLElement, PropsWithChildren<TypographyComponentProps>>(
-  (
-    { variant = "body", level = 2, children, as: Component = "p", className, ...props },
-    ref,
-  ) => {
+  ({ variant = 'body', level = 2, children, as: Component = 'p', className, ...props }, ref) => {
     return (
       <Component
         className={cn(typographyVariants({ variant, level, className }))}
@@ -195,11 +180,11 @@ const Typography = forwardRef<HTMLElement, PropsWithChildren<TypographyComponent
       >
         {children}
       </Component>
-    );
+    )
   },
-);
+)
 
-Typography.displayName = "Typography";
+Typography.displayName = 'Typography'
 
-export { Typography };
-export type { TypographyProps };
+export { Typography }
+export type { TypographyProps }

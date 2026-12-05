@@ -4,7 +4,7 @@ An iOS host for personal web mini apps. Each app runs in its own WKWebView at `m
 
 ```
 host/            SwiftUI host (XcodeGen spec in host/project.yml)
-packages/sdk     @shell/sdk: bridge client and types
+packages/sdk     @shell/sdk: the bridge as an Effect service, plus Promise wrappers (`@shell/sdk/promise`)
 packages/ui      @shell/ui: components, based on World's mini-apps UI kit (MIT)
 apps/*           mini apps
 apps/backend     Cloudflare identity API and installed-app library
@@ -15,10 +15,29 @@ scripts/         pack-app.ts
 
 ```sh
 pnpm install
+pnpm check                          # format check, lint (warnings fail), typecheck
+pnpm fmt                            # format with oxfmt
 pnpm host:gen                       # regenerate host/Shell.xcodeproj
 pnpm pack:app playground            # release/<id>/{manifest.json, <id>-<version>.zip, icon.png}
 pnpm pack:app playground --seed     # also bundle it into Debug host builds
 ```
+
+Tooling comes from blob-1: vite-plus (`vp`) runs oxfmt and oxlint with the custom rule plugins in `tools/oxlint`, and `effect-tsgo` typechecks with the Effect language service. `packages/ui` is the vendored World UI kit and is excluded from lint.
+
+## SDK
+
+`@shell/sdk` exposes the bridge as the `Shell` Effect service. Every call returns an `Effect` that fails with `ShellError`, absent values are `Option`s, and host events are `Stream`s. `ShellHttpClient.layer` is an Effect `HttpClient` that sends requests through Shell's native networking, so CORS doesn't apply.
+
+```ts
+import { Shell, ShellHttpClient } from '@shell/sdk'
+
+const program = Effect.gen(function* () {
+  const shell = yield* Shell.Shell
+  if (yield* shell.ui.confirm({ title: 'Delete?', destructive: true })) yield* shell.haptics.notify('success')
+}).pipe(Effect.provide(Shell.live))
+```
+
+Apps without Effect use `import { shell } from '@shell/sdk/promise'`: the same calls as Promises, with `null` for absent values and `shell.on(event, listener)` for events. `effect` is a peer dependency in both cases.
 
 ## Install and update
 
@@ -63,6 +82,7 @@ Use one app per repo, with a `shell` key in `package.json`:
   "version": "1.0.0",
   "shell": { "id": "dev.chan.notes", "name": "Notes", "icon": "icon.png" },
   "dependencies": {
+    "effect": "^4.2.0",
     "@shell/sdk": "github:chanyeinthaw/shell#path:/packages/sdk",
     "@shell/ui": "github:chanyeinthaw/shell#path:/packages/ui"
   }

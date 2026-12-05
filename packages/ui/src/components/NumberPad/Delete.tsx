@@ -9,12 +9,7 @@ export function Delete(props: React.SVGProps<SVGSVGElement>) {
       data-testid="delete-icon"
       {...props}
     >
-      <path
-        d="M15 6L9 12L15 18"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinecap="square"
-      />
+      <path d="M15 6L9 12L15 18" stroke="currentColor" strokeWidth="2.5" strokeLinecap="square" />
     </svg>
-  );
+  )
 }

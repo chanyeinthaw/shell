@@ -1,10 +1,10 @@
-import { cn } from "../../lib/utils";
+import { cn } from '../../lib/utils'
 
 interface MagicWandProps {
   /**
    * Additional CSS classes to apply to the icon
    */
-  className?: string;
+  className?: string
 }
 
 export function MagicWand({ className }: MagicWandProps) {
@@ -15,7 +15,7 @@ export function MagicWand({ className }: MagicWandProps) {
       viewBox="0 0 20 20"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={cn("size-5", className)}
+      className={cn('size-5', className)}
     >
       <path
         d="M14.0774 3.8389L3.82886 14.0874L4.48362 14.7421L5.25751 15.516L5.91227 16.1707L16.1607 5.92225L15.506 5.26752L14.7321 4.49363L14.0774 3.8389Z"
@@ -43,5 +43,5 @@ export function MagicWand({ className }: MagicWandProps) {
         fill="currentColor"
       />
     </svg>
-  );
+  )
 }

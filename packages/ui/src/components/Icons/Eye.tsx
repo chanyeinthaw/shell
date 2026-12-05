@@ -1,10 +1,10 @@
-import { cn } from "../../lib/utils";
+import { cn } from '../../lib/utils'
 
 interface EyeProps {
   /**
    * Additional CSS classes to apply to the Eye icon
    */
-  className?: string;
+  className?: string
 }
 
 export function Eye({ className }: EyeProps) {
@@ -15,7 +15,7 @@ export function Eye({ className }: EyeProps) {
       viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={cn("size-6", className)}
+      className={cn('size-6', className)}
     >
       <path
         d="M3 13C6.6 5 17.4 5 21 13"
@@ -32,5 +32,5 @@ export function Eye({ className }: EyeProps) {
         strokeLinejoin="round"
       />
     </svg>
-  );
+  )
 }

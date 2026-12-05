@@ -1,1 +1,1 @@
-export { NumberPad, type NumberPadProps } from "./NumberPad";
+export { NumberPad, type NumberPadProps } from './NumberPad'

@@ -1,7 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["react", "react-dom"]
+    "types": ["react", "react-dom"],
+    // Vendored World UI kit: keep upstream's looser optional props rather than rewrite it.
+    "exactOptionalPropertyTypes": false
   },
   "include": ["src"]
 }

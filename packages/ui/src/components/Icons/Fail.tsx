@@ -1,10 +1,10 @@
-import { cn } from "../../lib/utils";
+import { cn } from '../../lib/utils'
 
 interface FailProps {
   /**
    * Additional CSS classes to apply to the icon
    */
-  className?: string;
+  className?: string
 }
 
 export const Fail = ({ className }: FailProps) => {
@@ -15,7 +15,7 @@ export const Fail = ({ className }: FailProps) => {
       viewBox="0 0 25 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={cn("size-6 text-error-600", className)}
+      className={cn('size-6 text-error-600', className)}
     >
       <rect x="0.5" width="24" height="24" rx="12" fill="currentColor" />
       <rect
@@ -65,5 +65,5 @@ export const Fail = ({ className }: FailProps) => {
         </linearGradient>
       </defs>
     </svg>
-  );
-};
+  )
+}

@@ -17,7 +17,7 @@ on:
       app-dir:
         description: Directory with the app's package.json, relative to the repo root.
         type: string
-        default: "."
+        default: '.'
       shell-ref:
         description: Shell ref whose pack script to use.
         type: string

@@ -1,21 +1,21 @@
-import { shell } from "@shell/sdk";
+import { shell } from '@shell/sdk/promise'
 
-type NotificationType = "success" | "warning" | "error";
-type ImpactStyle = "light" | "medium" | "heavy";
+type NotificationType = 'success' | 'warning' | 'error'
+type ImpactStyle = 'light' | 'medium' | 'heavy'
 
 const haptics = {
   notification: (type: NotificationType) => {
-    shell.haptics.notify(type);
+    shell.haptics.notify(type)
   },
 
   selection: () => {
-    shell.haptics.selection();
+    shell.haptics.selection()
   },
 
   impact: (type: ImpactStyle) => {
-    shell.haptics.impact(type);
+    shell.haptics.impact(type)
   },
-};
+}
 
 /**
  * Wraps a function with haptic feedback.
@@ -28,15 +28,15 @@ export function withHaptics<T extends (...args: any[]) => any>(
   hapticFn: () => void = haptics.selection,
 ): T {
   return ((...args: Parameters<T>) => {
-    hapticFn();
+    hapticFn()
 
     if (!fn) {
-      return undefined as ReturnType<T>;
+      return undefined as ReturnType<T>
     }
 
-    return fn(...args) as ReturnType<T>;
-  }) as T;
+    return fn(...args) as ReturnType<T>
+  }) as T
 }
 
-export default haptics;
-export type { NotificationType, ImpactStyle };
+export default haptics
+export type { NotificationType, ImpactStyle }

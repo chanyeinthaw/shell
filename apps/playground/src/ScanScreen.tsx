@@ -1,9 +1,12 @@
-import { shell } from "@shell/sdk"
-import { useEffect, useRef, useState } from "react"
-import { Pill } from "./CameraScreen"
-import { useCamera } from "./useCamera"
+import { shell } from '@shell/sdk/promise'
+import { useEffect, useRef, useState } from 'react'
+import { Pill } from './CameraScreen'
+import { useCamera } from './useCamera'
+
+let nextCodeID = 0
 
 interface Code {
+  id: number
   value: string
   symbology: string
   at: string
@@ -15,25 +18,32 @@ interface Code {
  */
 export function ScanScreen({ scrolling, onClose }: { scrolling: boolean; onClose: () => void }) {
   const frame = useRef<HTMLDivElement>(null)
-  const error = useCamera({ detect: ["qr", "ean13", "code128", "pdf417"] }, frame)
+  const error = useCamera({ detect: ['qr', 'ean13', 'code128', 'pdf417'] }, frame)
   const [codes, setCodes] = useState<Code[]>([])
 
   useEffect(
     () =>
-      shell.on("camera.code", ({ value, symbology }) => {
-        shell.haptics.notify("success")
-        setCodes((prev) => [{ value, symbology, at: new Date().toLocaleTimeString() }, ...prev].slice(0, 8))
+      shell.on('camera.code', ({ value, symbology }) => {
+        shell.haptics.notify('success')
+        setCodes(prev =>
+          [
+            { id: nextCodeID++, value, symbology, at: new Date().toLocaleTimeString() },
+            ...prev,
+          ].slice(0, 8),
+        )
       }),
     [],
   )
 
-  const viewfinder = <div ref={frame} className="mx-auto size-64 shrink-0 rounded-3xl border-4 border-white" />
+  const viewfinder = (
+    <div ref={frame} className="mx-auto size-64 shrink-0 rounded-3xl border-4 border-white" />
+  )
 
   const list = (
     <ol className="flex flex-col gap-1 rounded-2xl bg-black/50 p-3 font-mono text-xs break-all">
       {codes.length === 0 ? <li>Point the frame at a code</li> : null}
-      {codes.map((code, i) => (
-        <li key={codes.length - i}>
+      {codes.map(code => (
+        <li key={code.id}>
           {code.at} {code.symbology}: {code.value}
         </li>
       ))}
@@ -69,5 +79,9 @@ export function ScanScreen({ scrolling, onClose }: { scrolling: boolean; onClose
 }
 
 function Filler({ label }: { label: string }) {
-  return <div className="flex h-[70vh] items-center justify-center rounded-3xl bg-black/40 text-sm">{label}</div>
+  return (
+    <div className="flex h-[70vh] items-center justify-center rounded-3xl bg-black/40 text-sm">
+      {label}
+    </div>
+  )
 }

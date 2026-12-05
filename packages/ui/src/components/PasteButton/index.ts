@@ -1,1 +1,1 @@
-export { PasteButton, type PasteButtonProps } from "./PasteButton";
+export { PasteButton, type PasteButtonProps } from './PasteButton'

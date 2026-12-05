@@ -1,37 +1,37 @@
-"use client";
+'use client'
 
-import { createChangeEvent } from "../../lib/utils";
-import { forwardRef, useImperativeHandle, useRef, useState } from "react";
+import { createChangeEvent } from '../../lib/utils'
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react'
 
-import { ClearButton } from "../ClearButton";
-import { Magnifier } from "../Icons/Magnifier";
-import { Input, type InputProps } from "../Input";
-import { PasteButton } from "../PasteButton/PasteButton";
+import { ClearButton } from '../ClearButton'
+import { Magnifier } from '../Icons/Magnifier'
+import { Input, type InputProps } from '../Input'
+import { PasteButton } from '../PasteButton/PasteButton'
 
-interface SearchFieldProps extends Omit<InputProps, "startAdornment" | "placeholder"> {
+interface SearchFieldProps extends Omit<InputProps, 'startAdornment' | 'placeholder'> {
   /**
    * If true, the input will display in an error state with error styling
    */
-  error?: boolean;
+  error?: boolean
   /**
    * If true, the input will display in a valid state with success styling
    */
-  isValid?: boolean;
+  isValid?: boolean
   /**
    * If true, displays a paste button as an end adornment
    * @default false
    */
-  showPasteButton?: boolean;
+  showPasteButton?: boolean
   /**
    * Label for the paste button
    * @default "Paste"
    */
-  pasteButtonLabel?: string;
+  pasteButtonLabel?: string
   /**
    * Label for the input
    * @default "Search"
    */
-  label?: string;
+  label?: string
 }
 
 const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(
@@ -41,22 +41,22 @@ const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(
       pasteButtonLabel,
       isValid,
       disabled,
-      type = "search",
-      autoComplete = "off",
-      spellCheck = "false",
+      type = 'search',
+      autoComplete = 'off',
+      spellCheck = 'false',
       endAdornment: endAdornmentProp,
-      label = "Search",
+      label = 'Search',
       ...props
     },
     forwardedRef,
   ) => {
-    const inputRef = useRef<HTMLInputElement>(null);
-    const [isFocused, setIsFocused] = useState(false);
-    const [isPasted, setIsPasted] = useState(false);
-    const [value, setValue] = useState("");
-    useImperativeHandle(forwardedRef, () => inputRef.current!);
+    const inputRef = useRef<HTMLInputElement>(null)
+    const [isFocused, setIsFocused] = useState(false)
+    const [isPasted, setIsPasted] = useState(false)
+    const [value, setValue] = useState('')
+    useImperativeHandle(forwardedRef, () => inputRef.current!)
 
-    let endAdornment = endAdornmentProp;
+    let endAdornment = endAdornmentProp
     if (showPasteButton && !disabled && !isPasted) {
       endAdornment = (
         <PasteButton
@@ -64,27 +64,27 @@ const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(
           label={pasteButtonLabel}
           onPaste={() => {
             if (inputRef.current) {
-              const event = createChangeEvent(inputRef.current);
-              props.onChange?.(event);
-              setIsPasted(true);
-              setValue(inputRef.current.value);
+              const event = createChangeEvent(inputRef.current)
+              props.onChange?.(event)
+              setIsPasted(true)
+              setValue(inputRef.current.value)
             }
           }}
         />
-      );
+      )
     } else if (isFocused && !disabled && value) {
       endAdornment = (
         <ClearButton
           inputRef={inputRef}
           onClear={() => {
             if (inputRef.current) {
-              const event = createChangeEvent(inputRef.current);
-              props.onChange?.(event);
-              setValue("");
+              const event = createChangeEvent(inputRef.current)
+              props.onChange?.(event)
+              setValue('')
             }
           }}
         />
-      );
+      )
     }
 
     return (
@@ -98,26 +98,26 @@ const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(
         type={type}
         autoComplete={autoComplete}
         spellCheck={spellCheck}
-        onFocus={(e) => {
-          setIsFocused(true);
-          props.onFocus?.(e);
+        onFocus={e => {
+          setIsFocused(true)
+          props.onFocus?.(e)
         }}
         label={label}
-        onBlur={(e) => {
-          setIsFocused(false);
-          props.onBlur?.(e);
+        onBlur={e => {
+          setIsFocused(false)
+          props.onBlur?.(e)
         }}
-        onChange={(e) => {
-          setValue(e.target.value);
-          props.onChange?.(e);
+        onChange={e => {
+          setValue(e.target.value)
+          props.onChange?.(e)
         }}
         className="rounded-full h-[3.125rem]"
       />
-    );
+    )
   },
-);
+)
 
-SearchField.displayName = "SearchField";
+SearchField.displayName = 'SearchField'
 
-export { SearchField };
-export type { SearchFieldProps };
+export { SearchField }
+export type { SearchFieldProps }

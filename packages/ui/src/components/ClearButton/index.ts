@@ -1,1 +1,1 @@
-export { ClearButton, type ClearButtonProps } from "./ClearButton";
+export { ClearButton, type ClearButtonProps } from './ClearButton'

@@ -1,2 +1,2 @@
-export { CircularState } from "./CircularState";
-export type { CircularStateProps } from "./CircularState";
+export { CircularState } from './CircularState'
+export type { CircularStateProps } from './CircularState'

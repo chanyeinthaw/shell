@@ -1,14 +1,14 @@
-"use client";
+'use client'
 
-import { cn } from "../../lib/utils";
-import * as React from "react";
-import { Drawer as DrawerPrimitive } from "vaul";
+import { cn } from '../../lib/utils'
+import * as React from 'react'
+import { Drawer as DrawerPrimitive } from 'vaul'
 
-import { BottomBar, type BottomBarProps } from "../BottomBar";
-import { Button } from "../Button";
-import { XMark } from "../Icons/XMark";
-import { useSafeAreaInsets } from "../SafeAreaView";
-import { Typography } from "../Typography";
+import { BottomBar, type BottomBarProps } from '../BottomBar'
+import { Button } from '../Button'
+import { XMark } from '../Icons/XMark'
+import { useSafeAreaInsets } from '../SafeAreaView'
+import { Typography } from '../Typography'
 import type {
   AlertDialogCloseProps,
   AlertDialogContentProps,
@@ -17,8 +17,8 @@ import type {
   AlertDialogProps,
   AlertDialogTitleProps,
   AlertDialogTriggerProps,
-} from "./types";
-import { AlertDialogContext, useAlertDialog } from "./use-alert-dialog";
+} from './types'
+import { AlertDialogContext, useAlertDialog } from './use-alert-dialog'
 
 const AlertDialog = ({
   dismissible = true,
@@ -35,38 +35,38 @@ const AlertDialog = ({
       {...props}
     />
   </AlertDialogContext.Provider>
-);
-AlertDialog.displayName = "AlertDialog";
+)
+AlertDialog.displayName = 'AlertDialog'
 
 const AlertDialogTrigger = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Trigger>,
   AlertDialogTriggerProps
->((props, ref) => <DrawerPrimitive.Trigger ref={ref} {...props} />);
-AlertDialogTrigger.displayName = "AlertDialogTrigger";
+>((props, ref) => <DrawerPrimitive.Trigger ref={ref} {...props} />)
+AlertDialogTrigger.displayName = 'AlertDialogTrigger'
 
-const AlertDialogPortal = DrawerPrimitive.Portal;
+const AlertDialogPortal = DrawerPrimitive.Portal
 
 const AlertDialogClose = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Close>,
   AlertDialogCloseProps
->((props, ref) => <DrawerPrimitive.Close ref={ref} {...props} />);
-AlertDialogClose.displayName = "AlertDialogClose";
+>((props, ref) => <DrawerPrimitive.Close ref={ref} {...props} />)
+AlertDialogClose.displayName = 'AlertDialogClose'
 
 const AlertDialogContent = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Content>,
   AlertDialogContentProps
 >(({ className, children, ...props }, ref) => {
-  const safe = useSafeAreaInsets();
+  const safe = useSafeAreaInsets()
   return (
     <AlertDialogPortal>
       <DrawerPrimitive.Overlay
         ref={ref}
-        className={cn("fixed inset-0 z-50 bg-gray-900/40", className)}
+        className={cn('fixed inset-0 z-50 bg-gray-900/40', className)}
         {...props}
       />
       <DrawerPrimitive.Content
         ref={ref}
-        className={cn("fixed inset-x-0 bottom-0 z-50 mt-24 h-auto", className)}
+        className={cn('fixed inset-x-0 bottom-0 z-50 mt-24 h-auto', className)}
         {...props}
       >
         <div
@@ -79,12 +79,12 @@ const AlertDialogContent = React.forwardRef<
         </div>
       </DrawerPrimitive.Content>
     </AlertDialogPortal>
-  );
-});
-AlertDialogContent.displayName = "AlertDialogContent";
+  )
+})
+AlertDialogContent.displayName = 'AlertDialogContent'
 
 const AlertDialogHeader = ({ icon, children, ...props }: AlertDialogHeaderProps) => {
-  const { dismissible } = useAlertDialog();
+  const { dismissible } = useAlertDialog()
 
   const closeButton = dismissible && (
     <div className="shrink-0">
@@ -94,9 +94,9 @@ const AlertDialogHeader = ({ icon, children, ...props }: AlertDialogHeaderProps)
         </Button>
       </AlertDialogClose>
     </div>
-  );
+  )
 
-  const baseClasses = "flex justify-between w-full";
+  const baseClasses = 'flex justify-between w-full'
 
   if (icon) {
     return (
@@ -107,21 +107,21 @@ const AlertDialogHeader = ({ icon, children, ...props }: AlertDialogHeaderProps)
         </div>
         {children}
       </div>
-    );
+    )
   }
 
   return (
-    <div className={cn(baseClasses, "gap-4 mb-4 items-center")} {...props}>
+    <div className={cn(baseClasses, 'gap-4 mb-4 items-center')} {...props}>
       <div className="flex flex-col gap-6">{children}</div>
       {closeButton}
     </div>
-  );
-};
+  )
+}
 
-AlertDialogHeader.displayName = "AlertDialogHeader";
+AlertDialogHeader.displayName = 'AlertDialogHeader'
 
-const AlertDialogFooter = (props: BottomBarProps) => <BottomBar {...props} />;
-AlertDialogFooter.displayName = "AlertDialogFooter";
+const AlertDialogFooter = (props: BottomBarProps) => <BottomBar {...props} />
+AlertDialogFooter.displayName = 'AlertDialogFooter'
 
 const AlertDialogTitle = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Title>,
@@ -132,8 +132,8 @@ const AlertDialogTitle = React.forwardRef<
       {children}
     </Typography>
   </DrawerPrimitive.Title>
-));
-AlertDialogTitle.displayName = "AlertDialogTitle";
+))
+AlertDialogTitle.displayName = 'AlertDialogTitle'
 
 const AlertDialogDescription = React.forwardRef<
   React.ElementRef<typeof DrawerPrimitive.Description>,
@@ -141,14 +141,14 @@ const AlertDialogDescription = React.forwardRef<
 >(({ className, children, ...props }, ref) => (
   <DrawerPrimitive.Description
     ref={ref}
-    className={cn("text-gray-500 mb-8", className)}
+    className={cn('text-gray-500 mb-8', className)}
     {...props}
     asChild
   >
     <Typography>{children}</Typography>
   </DrawerPrimitive.Description>
-));
-AlertDialogDescription.displayName = "AlertDialogDescription";
+))
+AlertDialogDescription.displayName = 'AlertDialogDescription'
 
 export {
   AlertDialog,
@@ -160,4 +160,4 @@ export {
   AlertDialogFooter,
   AlertDialogTitle,
   AlertDialogDescription,
-};
+}

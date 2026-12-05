@@ -1,10 +1,10 @@
-"use client";
+'use client'
 
-import { Toast, ToastProvider, ToastViewport } from "./Toast";
-import { useToast } from "./use-toast";
+import { Toast, ToastProvider, ToastViewport } from './Toast'
+import { useToast } from './use-toast'
 
 function Toaster({ duration }: { duration?: number }) {
-  const { toasts } = useToast();
+  const { toasts } = useToast()
 
   return (
     <ToastProvider duration={duration} swipeDirection="up">
@@ -13,9 +13,9 @@ function Toaster({ duration }: { duration?: number }) {
       ))}
       <ToastViewport />
     </ToastProvider>
-  );
+  )
 }
 
-Toaster.displayName = "Toaster";
+Toaster.displayName = 'Toaster'
 
-export { Toaster };
+export { Toaster }

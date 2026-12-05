@@ -1,10 +1,10 @@
-import { cn } from "../../lib/utils";
+import { cn } from '../../lib/utils'
 
 interface TickProps {
   /**
    * Additional CSS classes to apply to the tick icon
    */
-  className?: string;
+  className?: string
 }
 
 export function Tick({ className }: TickProps) {
@@ -15,7 +15,7 @@ export function Tick({ className }: TickProps) {
       viewBox="0 0 16 16"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={cn("h-4 w-4", className)}
+      className={cn('h-4 w-4', className)}
       data-testid="tick-icon"
     >
       <path
@@ -25,5 +25,5 @@ export function Tick({ className }: TickProps) {
         strokeLinecap="square"
       />
     </svg>
-  );
+  )
 }

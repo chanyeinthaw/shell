@@ -2,16 +2,24 @@
   "name": "shell",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.4.2",
   "scripts": {
-    "typecheck": "pnpm -r typecheck",
+    "prepare": "vp config --no-agent",
+    "typecheck": "vp run -r typecheck",
+    "lint": "vp lint --deny-warnings --report-unused-disable-directives",
+    "fmt": "vp fmt",
+    "fmt:check": "vp fmt --check",
+    "check": "vp fmt --check && vp lint --deny-warnings --report-unused-disable-directives && vp run -r typecheck",
     "pack:app": "node scripts/pack-app.ts",
     "host:gen": "cd host && xcodegen generate"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
+    "@effect/tsgo": "catalog:",
+    "@oxlint/plugins": "catalog:",
+    "@types/node": "catalog:",
     "alchemy": "0.94.0",
+    "effect": "catalog:",
     "tsx": "^4.23.15",
-    "typescript": "^5.9.3"
-  }
+    "vite-plus": "catalog:"
+  },
+  "packageManager": "pnpm@12.4.2"
 }

@@ -1,10 +1,10 @@
-import { cn } from "../../lib/utils";
+import { cn } from '../../lib/utils'
 
 interface MagnifierProps {
   /**
    * Additional CSS classes to apply to the icon
    */
-  className?: string;
+  className?: string
 }
 
 export function Magnifier({ className }: MagnifierProps) {
@@ -15,7 +15,7 @@ export function Magnifier({ className }: MagnifierProps) {
       viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={cn("size-6", className)}
+      className={cn('size-6', className)}
     >
       <path
         d="M17 17L21 21"
@@ -32,5 +32,5 @@ export function Magnifier({ className }: MagnifierProps) {
         strokeLinejoin="round"
       />
     </svg>
-  );
+  )
 }

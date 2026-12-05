@@ -9,7 +9,7 @@ export {
   DrawerDialogPortal,
   DrawerDialogTitle,
   DrawerDialogTrigger,
-} from "./DrawerDialog";
+} from './DrawerDialog'
 
 export type {
   DrawerDialogProps,
@@ -18,4 +18,4 @@ export type {
   DrawerDialogTitleProps,
   DrawerDialogTriggerProps,
   DrawerDialogCloseProps,
-} from "./DrawerDialog";
+} from './DrawerDialog'

@@ -1,20 +1,20 @@
-import { createContext, useContext } from "react";
+import { createContext, useContext } from 'react'
 
-import type { DrawerProps } from "./types";
+import type { DrawerProps } from './types'
 
 interface DrawerContextValue {
-  dismissible?: DrawerProps["dismissible"];
-  height?: DrawerProps["height"];
+  dismissible?: DrawerProps['dismissible']
+  height?: DrawerProps['height']
 }
 
-const DrawerContext = createContext<DrawerContextValue | undefined>(undefined);
+const DrawerContext = createContext<DrawerContextValue | undefined>(undefined)
 
 const useDrawer = () => {
-  const context = useContext(DrawerContext);
+  const context = useContext(DrawerContext)
   if (context === undefined) {
-    throw new Error("useDrawer must be used within a Drawer");
+    throw new Error('useDrawer must be used within a Drawer')
   }
-  return context;
-};
+  return context
+}
 
-export { DrawerContext, useDrawer };
+export { DrawerContext, useDrawer }

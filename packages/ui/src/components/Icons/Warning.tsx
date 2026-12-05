@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from "react";
+import type { HTMLAttributes } from 'react'
 
 export function Warning(props: HTMLAttributes<SVGElement>) {
   return (
@@ -17,5 +17,5 @@ export function Warning(props: HTMLAttributes<SVGElement>) {
         fill="white"
       />
     </svg>
-  );
+  )
 }

@@ -1,1 +1,1 @@
-export { LiveFeedback, type LiveFeedbackProps } from "./LiveFeedback";
+export { LiveFeedback, type LiveFeedbackProps } from './LiveFeedback'

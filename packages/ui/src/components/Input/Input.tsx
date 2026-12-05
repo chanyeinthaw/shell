@@ -1,48 +1,48 @@
-"use client";
+'use client'
 
-import { cva } from "class-variance-authority";
-import * as React from "react";
+import { cva } from 'class-variance-authority'
+import * as React from 'react'
 
-import { cn } from "../../lib/utils";
-import { Tick } from "../Icons/Tick";
-import { typographyVariants } from "../Typography/Typography";
+import { cn } from '../../lib/utils'
+import { Tick } from '../Icons/Tick'
+import { typographyVariants } from '../Typography/Typography'
 
 const inputContainerVariants = cva(
   [
-    "bg-gray-100",
-    "text-gray-900",
-    "h-[3.5rem]",
-    "inline-flex",
-    "w-full",
-    "shrink",
-    "cursor-text",
-    "items-center",
-    "overflow-hidden",
-    "border",
-    "border-gray-100",
-    "rounded-[0.625rem]",
-    "outline-none",
-    "transition-all",
-    "duration-300",
-    "ease-out",
-    "px-4",
+    'bg-gray-100',
+    'text-gray-900',
+    'h-[3.5rem]',
+    'inline-flex',
+    'w-full',
+    'shrink',
+    'cursor-text',
+    'items-center',
+    'overflow-hidden',
+    'border',
+    'border-gray-100',
+    'rounded-[0.625rem]',
+    'outline-none',
+    'transition-all',
+    'duration-300',
+    'ease-out',
+    'px-4',
     // Focus state
-    "focus-within:border-gray-300",
-    "focus-within:bg-gray-0",
-    "focus-within:isolate",
+    'focus-within:border-gray-300',
+    'focus-within:bg-gray-0',
+    'focus-within:isolate',
     // Disabled state (applied via group-disabled on parent if needed, or directly)
-    "has-[input:disabled]:cursor-not-allowed",
-    "has-[input:disabled]:opacity-50",
+    'has-[input:disabled]:cursor-not-allowed',
+    'has-[input:disabled]:opacity-50',
   ],
   {
     variants: {
       error: {
-        true: ["bg-gray-0", "border-error-600", "focus-within:border-error-600"],
-        false: "",
+        true: ['bg-gray-0', 'border-error-600', 'focus-within:border-error-600'],
+        false: '',
       },
       areDividers: {
-        true: "gap-2.5",
-        false: "gap-2",
+        true: 'gap-2.5',
+        false: 'gap-2',
       },
     },
     defaultVariants: {
@@ -50,132 +50,131 @@ const inputContainerVariants = cva(
       areDividers: false,
     },
   },
-);
+)
 
 const inputElementVariants = cva(
   [
-    "peer",
-    "inline-block",
-    "h-full",
-    "grow",
-    "w-full",
-    "appearance-none",
-    "bg-transparent",
-    "border-none",
-    "text-gray-900",
-    "placeholder:text-transparent",
-    "focus:outline-none",
-    "focus-visible:outline-none",
-    "disabled:cursor-not-allowed",
+    'peer',
+    'inline-block',
+    'h-full',
+    'grow',
+    'w-full',
+    'appearance-none',
+    'bg-transparent',
+    'border-none',
+    'text-gray-900',
+    'placeholder:text-transparent',
+    'focus:outline-none',
+    'focus-visible:outline-none',
+    'disabled:cursor-not-allowed',
   ],
   {
     variants: {
       variant: {
-        default: "placeholder:text-gray-500",
-        "floating-label": ["pt-6 pb-2"],
+        default: 'placeholder:text-gray-500',
+        'floating-label': ['pt-6 pb-2'],
       },
     },
     defaultVariants: {
-      variant: "default",
+      variant: 'default',
     },
   },
-);
+)
 
 const floatingLabelVariants = cva([
-  "text-gray-500",
-  "pointer-events-none",
-  "absolute",
-  "start-0",
-  "w-fit",
-  "max-w-full",
-  "top-1/2",
-  "overflow-hidden",
-  "bg-transparent",
-  "text-ellipsis",
-  "whitespace-nowrap", // Prevent wrapping
+  'text-gray-500',
+  'pointer-events-none',
+  'absolute',
+  'start-0',
+  'w-fit',
+  'max-w-full',
+  'top-1/2',
+  'overflow-hidden',
+  'bg-transparent',
+  'text-ellipsis',
+  'whitespace-nowrap', // Prevent wrapping
   // Positioning & Transition
-  "translate-y-[-50%]",
-  "transition-[top,transform,scale,opacity,color]",
-  "duration-100",
-  "ease-out",
+  'translate-y-[-50%]',
+  'transition-[top,transform,scale,opacity,color]',
+  'duration-100',
+  'ease-out',
   // Peer states for floating effect (when input has value or is focused)
-  "peer-focus:pointer-events-auto",
-  "peer-focus:top-[1.125rem]",
-  "peer-focus:text-xs",
-  "peer-focus:bg-base-100", // Match input background
+  'peer-focus:pointer-events-auto',
+  'peer-focus:top-[1.125rem]',
+  'peer-focus:text-xs',
+  'peer-focus:bg-base-100', // Match input background
   // State when placeholder is not shown (i.e., input has value)
-  "peer-[:not(:placeholder-shown)]:pointer-events-auto",
-  "peer-[:not(:placeholder-shown)]:top-[1.125rem]",
-  "peer-[:not(:placeholder-shown)]:text-xs",
-]);
+  'peer-[:not(:placeholder-shown)]:pointer-events-auto',
+  'peer-[:not(:placeholder-shown)]:top-[1.125rem]',
+  'peer-[:not(:placeholder-shown)]:text-xs',
+])
 
-const dividerVariants = cva("border-r h-[1.625rem] w-1", {
+const dividerVariants = cva('border-r h-[1.625rem] w-1', {
   variants: {
     error: {
-      true: "border-error-600",
-      false: "border-gray-300",
+      true: 'border-error-600',
+      false: 'border-gray-300',
     },
   },
   defaultVariants: {
     error: false,
   },
-});
+})
 
-interface InputProps
-  extends Omit<
-    React.InputHTMLAttributes<HTMLInputElement>,
-    "className" | "style" | "placeholder" | "size" // Omit HTML size attribute
-  > {
+interface InputProps extends Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  'className' | 'style' | 'placeholder' | 'size' // Omit HTML size attribute
+> {
   /**
    * If true, the input will display in an error state with error styling
    */
-  error?: boolean;
+  error?: boolean | undefined
   /**
    * If true, the input will display in a valid state with success styling
    */
-  isValid?: boolean;
+  isValid?: boolean | undefined
   /**
    * Element to be rendered at the start (left side) of the input.
    */
-  startAdornment?: React.ReactNode;
+  startAdornment?: React.ReactNode | undefined
   /**
    * Element to be rendered at the end (right side) of the input.
    */
-  endAdornment?: React.ReactNode;
+  endAdornment?: React.ReactNode | undefined
   // Removed isFocused prop as focus state is handled by CSS focus-within
   /**
    * Additional class name for the input container
    */
-  className?: string;
+  className?: string | undefined
   /**
    * Label text to be displayed above the input or as floating label
    */
-  label?: string;
+  label?: string | undefined
   /**
    * Variant of the input
    * @default "default"
    */
-  variant?: "default" | "floating-label";
+  variant?: 'default' | 'floating-label' | undefined
   /**
    * If true, the start divider will be shown when startAdornment is present.
    * @default false // Default dividers to false
    */
-  showStartDivider?: boolean;
+  showStartDivider?: boolean | undefined
   /**
    * If true, the end divider will be shown when endAdornment or isValid is present.
    * @default false // Default dividers to false
    */
-  showEndDivider?: boolean;
+  showEndDivider?: boolean | undefined
   /**
    * Id for the input element, used for label association. Auto-generated if not provided.
    */
-  id?: string;
+  id?: string | undefined
 }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
   (
     {
-      type = "text",
+      type = 'text',
       error = false,
       startAdornment,
       endAdornment,
@@ -186,15 +185,15 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
       id: providedId,
       showStartDivider = false,
       showEndDivider = false,
-      variant = "default",
+      variant = 'default',
       ...props
     },
     ref,
   ) => {
-    const generatedId = React.useId();
-    const id = providedId || generatedId;
-    const hasStartAdornment = !!startAdornment;
-    const hasEndAdornment = isValid || !!endAdornment;
+    const generatedId = React.useId()
+    const id = providedId || generatedId
+    const hasStartAdornment = !!startAdornment
+    const hasEndAdornment = isValid || !!endAdornment
 
     return (
       <div
@@ -212,17 +211,17 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           </>
         )}
 
-        {variant === "floating-label" ? (
+        {variant === 'floating-label' ? (
           <div className="relative grow h-full">
             <input
               ref={ref}
               id={id}
               type={type}
-              placeholder={label || " "}
+              placeholder={label || ' '}
               disabled={disabled}
               aria-invalid={error}
               className={cn(
-                typographyVariants({ variant: "body", level: 3 }),
+                typographyVariants({ variant: 'body', level: 3 }),
                 inputElementVariants({
                   variant,
                 }),
@@ -233,7 +232,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
             <label
               className={cn(
                 floatingLabelVariants(),
-                typographyVariants({ variant: "body", level: 3 }),
+                typographyVariants({ variant: 'body', level: 3 }),
               )}
               htmlFor={id}
             >
@@ -259,7 +258,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
                 inputElementVariants({
                   variant,
                 }),
-                typographyVariants({ variant: "body", level: 3 }),
+                typographyVariants({ variant: 'body', level: 3 }),
               )}
               {...props}
             />
@@ -275,11 +274,11 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           </>
         )}
       </div>
-    );
+    )
   },
-);
+)
 
-Input.displayName = "Input";
+Input.displayName = 'Input'
 
-export { Input };
-export type { InputProps };
+export { Input }
+export type { InputProps }

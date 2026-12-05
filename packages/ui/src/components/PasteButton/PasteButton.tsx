@@ -1,41 +1,41 @@
-import haptics from "../../lib/haptics";
-import type { ButtonHTMLAttributes } from "react";
-import * as React from "react";
+import haptics from '../../lib/haptics'
+import type { ButtonHTMLAttributes } from 'react'
+import * as React from 'react'
 
-import { cn } from "../../lib/utils";
-import { MagicWand } from "../Icons/MagicWand";
-import { Typography } from "../Typography";
+import { cn } from '../../lib/utils'
+import { MagicWand } from '../Icons/MagicWand'
+import { Typography } from '../Typography'
 
-interface PasteButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onPaste"> {
+interface PasteButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onPaste'> {
   /**
    * Reference to an input element that will receive the pasted text
    */
-  inputRef: React.ForwardedRef<HTMLInputElement>;
+  inputRef: React.ForwardedRef<HTMLInputElement>
   /**
    * Text to display on the paste button
    * @default "Paste"
    */
-  label?: string;
+  label?: string | undefined
   /**
    * Optional callback function that will be called after a successful paste
    */
-  onPaste?: (value: string) => void;
+  onPaste?: (value: string) => void | undefined
 }
 
 const PasteButton = React.forwardRef<HTMLButtonElement, PasteButtonProps>(
-  ({ children, inputRef, label = "Paste", className, onPaste, ...props }, ref) => {
+  ({ children, inputRef, label = 'Paste', className, onPaste, ...props }, ref) => {
     const handlePaste = async () => {
       try {
-        if (inputRef && "current" in inputRef && inputRef.current) {
-          const text = await navigator.clipboard.readText();
-          inputRef.current.value = text;
-          onPaste?.(text);
-          haptics.impact("light");
+        if (inputRef && 'current' in inputRef && inputRef.current) {
+          const text = await navigator.clipboard.readText()
+          inputRef.current.value = text
+          onPaste?.(text)
+          haptics.impact('light')
         }
       } catch (error) {
-        console.error("Failed to read clipboard:", error);
+        console.error('Failed to read clipboard:', error)
       }
-    };
+    }
 
     return (
       <button
@@ -43,7 +43,7 @@ const PasteButton = React.forwardRef<HTMLButtonElement, PasteButtonProps>(
         ref={ref}
         className={cn(
           className,
-          "flex h-full w-full items-center justify-center gap-1 text-gray-900 transition duration-300 bg-transparent disabled:cursor-not-allowed",
+          'flex h-full w-full items-center justify-center gap-1 text-gray-900 transition duration-300 bg-transparent disabled:cursor-not-allowed',
         )}
         onClick={handlePaste}
         {...props}
@@ -53,11 +53,11 @@ const PasteButton = React.forwardRef<HTMLButtonElement, PasteButtonProps>(
         </Typography>
         <MagicWand />
       </button>
-    );
+    )
   },
-);
+)
 
-PasteButton.displayName = "PasteButton";
+PasteButton.displayName = 'PasteButton'
 
-export { PasteButton };
-export type { PasteButtonProps };
+export { PasteButton }
+export type { PasteButtonProps }

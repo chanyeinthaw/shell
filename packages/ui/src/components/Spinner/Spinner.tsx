@@ -1,10 +1,10 @@
-import { cn } from "../../lib/utils";
+import { cn } from '../../lib/utils'
 
 interface SpinnerProps {
   /**
    * Additional CSS classes to apply to the spinner
    */
-  className?: string;
+  className?: string
 }
 
 const Spinner = ({ className }: SpinnerProps) => {
@@ -15,7 +15,7 @@ const Spinner = ({ className }: SpinnerProps) => {
       viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={cn("h-6 w-6 animate-spin text-gray-900", className)}
+      className={cn('h-6 w-6 animate-spin text-gray-900', className)}
     >
       <circle
         cx="12"
@@ -30,10 +30,10 @@ const Spinner = ({ className }: SpinnerProps) => {
         fill="currentColor"
       />
     </svg>
-  );
-};
+  )
+}
 
-Spinner.displayName = "Spinner";
+Spinner.displayName = 'Spinner'
 
-export { Spinner };
-export type { SpinnerProps };
+export { Spinner }
+export type { SpinnerProps }

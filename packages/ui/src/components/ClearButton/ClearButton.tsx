@@ -1,33 +1,33 @@
-import haptics from "../../lib/haptics";
-import type { ButtonHTMLAttributes } from "react";
-import * as React from "react";
+import haptics from '../../lib/haptics'
+import type { ButtonHTMLAttributes } from 'react'
+import * as React from 'react'
 
-import { cn } from "../../lib/utils";
-import { Clear } from "./Clear";
+import { cn } from '../../lib/utils'
+import { Clear } from './Clear'
 
 interface ClearButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /**
    * Reference to an input element that will receive the pasted text
    */
-  inputRef: React.ForwardedRef<HTMLInputElement>;
+  inputRef: React.ForwardedRef<HTMLInputElement>
   /**
    * Optional callback function that will be called after a successful paste
    */
-  onClear?: () => void;
+  onClear?: () => void
 }
 
 const ClearButton = React.forwardRef<HTMLButtonElement, ClearButtonProps>(
   ({ children, inputRef, className, onClear, ...props }, ref) => {
     const handleClear = (e: React.MouseEvent<HTMLButtonElement>) => {
-      e.preventDefault();
-      e.stopPropagation();
+      e.preventDefault()
+      e.stopPropagation()
 
-      if (inputRef && "current" in inputRef && inputRef.current) {
-        inputRef.current.value = "";
-        onClear?.();
-        haptics.impact("light");
+      if (inputRef && 'current' in inputRef && inputRef.current) {
+        inputRef.current.value = ''
+        onClear?.()
+        haptics.impact('light')
       }
-    };
+    }
 
     return (
       <button
@@ -39,11 +39,11 @@ const ClearButton = React.forwardRef<HTMLButtonElement, ClearButtonProps>(
       >
         <Clear />
       </button>
-    );
+    )
   },
-);
+)
 
-ClearButton.displayName = "ClearButton";
+ClearButton.displayName = 'ClearButton'
 
-export { ClearButton };
-export type { ClearButtonProps };
+export { ClearButton }
+export type { ClearButtonProps }

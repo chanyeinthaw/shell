@@ -1,18 +1,18 @@
-import * as RadioGroupPrimitive from "@radix-ui/react-radio-group";
-import type { RadioGroupItemProps as RadixRadioGroupItemProps } from "@radix-ui/react-radio-group";
-import { forwardRef } from "react";
+import * as RadioGroupPrimitive from '@radix-ui/react-radio-group'
+import type { RadioGroupItemProps as RadixRadioGroupItemProps } from '@radix-ui/react-radio-group'
+import { forwardRef } from 'react'
 
-import { Tick } from "../Icons/Tick";
+import { Tick } from '../Icons/Tick'
 
-interface RadioGroupItemProps extends Omit<RadixRadioGroupItemProps, "className"> {
+interface RadioGroupItemProps extends Omit<RadixRadioGroupItemProps, 'className'> {
   /**
    * The value of the radio group item.
    */
-  value: string;
+  value: string
   /**
    * When true, prevents the user from interacting with the radio item.
    */
-  disabled?: boolean;
+  disabled?: boolean
 }
 
 const RadioGroupItem = forwardRef<HTMLButtonElement, RadioGroupItemProps>(
@@ -29,11 +29,11 @@ const RadioGroupItem = forwardRef<HTMLButtonElement, RadioGroupItemProps>(
           <Tick className="text-gray-0" />
         </RadioGroupPrimitive.Indicator>
       </RadioGroupPrimitive.Item>
-    );
+    )
   },
-);
+)
 
-RadioGroupItem.displayName = "RadioGroupItem";
+RadioGroupItem.displayName = 'RadioGroupItem'
 
-export { RadioGroupItem };
-export type { RadioGroupItemProps };
+export { RadioGroupItem }
+export type { RadioGroupItemProps }

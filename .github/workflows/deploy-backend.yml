@@ -2,7 +2,7 @@ name: Deploy Shell backend
 
 on:
   push:
-    tags: ["backend-*"]
+    tags: ['backend-*']
 
 permissions:
   contents: read

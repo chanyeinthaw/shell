@@ -1,1 +1,1 @@
-export { BottomBar, type BottomBarProps } from "./BottomBar";
+export { BottomBar, type BottomBarProps } from './BottomBar'
