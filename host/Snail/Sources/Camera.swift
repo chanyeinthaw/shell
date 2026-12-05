@@ -29,6 +29,7 @@ import WebKit
   private let emit: (String, [String: String]) -> Void
   private var capture: CaptureSession?
   private var region = Region.full
+  private var visible = true
 
   var isActive: Bool { capture != nil }
 
@@ -47,7 +48,9 @@ import WebKit
 
   /// Idempotent: calling it while running only applies the new options, without restarting.
   func start(facing: AVCaptureDevice.Position, detect: [AVMetadataObject.ObjectType], region: CGRect?) async throws {
+    guard visible else { throw Failure.unavailable("App is in the background") }
     try await Self.requestAccess()
+    guard visible else { throw Failure.unavailable("App is in the background") }
     if let other = Self.running, other !== self { await other.stop(notify: true) }
     let fresh = capture == nil
     let capture = self.capture ?? CaptureSession { [weak self] value, symbology in
@@ -69,8 +72,15 @@ import WebKit
     await MainActor.run {
       self.capture = capture
       Self.running = self
+      capture.setRunning(visible)
     }
     await setRegion(region.map { $0.isEmpty ? .paused : .rect($0) } ?? .full)
+  }
+
+  /// Pause capture while another mini app or the home screen is visible, preserving camera options.
+  func setVisible(_ visible: Bool) {
+    self.visible = visible
+    capture?.setRunning(visible)
   }
 
   /// `notify` tells the app when the host stopped the camera on its own (lifecycle, another app).
@@ -229,6 +239,17 @@ nonisolated final class CaptureSession: NSObject, @unchecked Sendable {
     }
     // A running session keeps running; backgrounding only interrupts it and iOS resumes it.
     try await onQueue { [self] in if !session.isRunning { session.startRunning() } }
+  }
+
+  func setRunning(_ running: Bool) {
+    queue.async { [self] in
+      if running {
+        if !session.isRunning { session.startRunning() }
+      } else {
+        session.stopRunning()
+        lastSeen = [:]
+      }
+    }
   }
 
   func stop() async {

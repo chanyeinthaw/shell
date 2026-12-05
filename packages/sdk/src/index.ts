@@ -30,6 +30,7 @@ export interface SnailEvents {
   /** A code entered the camera's detection region. Fires once per appearance. */
   "camera.code": { value: string; symbology: Symbology }
   appearance: ColorScheme
+  /** Changes when this app is shown or hidden, or Snail enters the foreground or background. */
   visibility: "foreground" | "background"
 }
 
@@ -292,6 +293,7 @@ export const snail = {
   },
   app: {
     info: () => call("app.info", {}),
+    /** Ends this app's session. The host's X button returns home and respects `runsInBackground`. */
     close: () => fire("app.close", {}),
     /** Opens in Safari (or the app that owns the URL scheme). */
     openURL: (url: string) => call("app.openURL", { url }).then(() => {}),

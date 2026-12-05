@@ -16,6 +16,8 @@ nonisolated struct Manifest: Codable, Hashable, Sendable {
   var minHostApi: Int?
   /// Draw a hairline around the icon, for icons that blend into the background (e.g. white ones).
   var iconBorder: Bool?
+  /// Keep the session when returning home. Defaults to false.
+  var runsInBackground: Bool?
 
   var entryPath: String { entry ?? "index.html" }
 

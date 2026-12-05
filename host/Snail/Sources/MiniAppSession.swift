@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// One running mini app: its web view, bridge and chrome state. Lives while the app is on screen.
+/// One running mini app: its web view, bridge and chrome state. Retained until explicitly closed or Snail exits.
 @Observable final class MiniAppSession: NSObject, Identifiable {
   let app: InstalledApp
   let webView: WKWebView
@@ -11,6 +11,7 @@ import WebKit
   let container: MiniAppContainer
   @ObservationIgnored lazy var camera: CameraController = {
     let camera = CameraController(appID: app.id, webView: webView) { [weak self] event, payload in self?.emit(event, payload) }
+    camera.setVisible(isForeground)
     container.insertBackground(camera.preview)
     return camera
   }()
@@ -18,8 +19,9 @@ import WebKit
   var toast: Toast?
   /// True until the first page load ends; the chrome shows a splash with the app icon meanwhile.
   var launching = true
+  private(set) var isForeground = false
 
-  /// Set by the presenter; closes the app.
+  /// Explicit close requested through the SDK.
   @ObservationIgnored var onClose: () -> Void = {}
   @ObservationIgnored private var toastTask: Task<Void, Never>?
 
@@ -84,7 +86,16 @@ import WebKit
   func tearDown() {
     webView.configuration.userContentController.removeAllScriptMessageHandlers()
     toastTask?.cancel()
+    webView.stopLoading()
     camera.tearDown()
+  }
+
+  /// Visibility follows both the selected app and Snail's iOS scene state.
+  func setForeground(_ foreground: Bool) {
+    guard isForeground != foreground else { return }
+    isForeground = foreground
+    if !foreground { container.endEditing(true) }
+    emit("visibility", foreground ? "foreground" : "background")
   }
 
   /// Delivers an event to `snail.on(event, …)` listeners.
@@ -127,7 +138,10 @@ import WebKit
 }
 
 extension MiniAppSession: WKNavigationDelegate, WKUIDelegate {
-  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { launching = false }
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    launching = false
+    emit("visibility", isForeground ? "foreground" : "background")
+  }
   func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { launching = false }
   func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { launching = false }
 

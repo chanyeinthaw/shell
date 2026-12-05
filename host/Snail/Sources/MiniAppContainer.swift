@@ -25,6 +25,15 @@ final class MiniAppContainer: UIView {
     setNeedsLayout()
   }
 
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    // A retained app can miss the keyboard's hide notification after leaving the window.
+    if window == nil {
+      keyboardOverlap = 0
+      setNeedsLayout()
+    }
+  }
+
   override func layoutSubviews() {
     super.layoutSubviews()
     for view in subviews where view !== webView { view.frame = bounds }

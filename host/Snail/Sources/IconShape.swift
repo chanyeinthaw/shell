@@ -2,7 +2,7 @@ import SwiftUI
 
 /// App icon outline: a superellipse (|x|ⁿ + |y|ⁿ = 1) with flat sides and long, smooth corners,
 /// rather than a rounded rectangle. Every place that draws an app icon uses it.
-struct Squircle: InsettableShape {
+nonisolated struct Squircle: InsettableShape {
   /// Higher is squarer; 4 matches the soft icon shape of World App's launcher.
   var exponent: Double = 4
   var inset: CGFloat = 0

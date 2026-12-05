@@ -8,7 +8,6 @@ import WebKit
 /// appearance, applied to the card and the web view so apps still follow light/dark.
 struct MiniAppView: View {
   @Environment(AppModel.self) private var model
-  @Environment(\.scenePhase) private var scenePhase
   let session: MiniAppSession
   let scheme: ColorScheme
 
@@ -44,17 +43,11 @@ struct MiniAppView: View {
       session.setAppearance(scheme)
       session.emit("appearance", scheme == .dark ? "dark" : "light")
     }
-    // The camera isn't stopped on background: iOS interrupts the capture session (the camera turns
-    // off) and resumes it on return, which is much faster than rebuilding it.
-    .onChange(of: scenePhase) {
-      guard scenePhase != .inactive else { return }
-      session.emit("visibility", scenePhase == .active ? "foreground" : "background")
-    }
   }
 
   private var header: some View {
     HStack {
-      Button("Close", systemImage: "xmark") { model.close() }
+      Button("Back to Apps", systemImage: "xmark") { model.dismiss() }
         .frame(width: 44, height: 44)
       Spacer()
       HStack(spacing: 8) {

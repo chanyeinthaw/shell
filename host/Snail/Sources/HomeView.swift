@@ -25,8 +25,12 @@ struct HomeView: View {
                 icon: .image(icon(for: app)),
                 border: app.manifest.iconBorder ?? false,
                 phase: activity?.phase,
-                failed: model.registry.failures[app.id] != nil
+                failed: model.registry.failures[app.id] != nil,
+                running: model.sessions[app.id] != nil
               ) {
+                if model.sessions[app.id] != nil {
+                  Button("Close App", systemImage: "xmark.circle") { model.close(app.id) }
+                }
                 if activity != nil {
                   Button("Cancel Update", systemImage: "xmark.circle") { model.registry.cancel(app.id) }
                 } else {
@@ -227,6 +231,7 @@ private struct AppTile<Menu: View>: View {
   let border: Bool
   let phase: Registry.Phase?
   let failed: Bool
+  var running = false
   @ViewBuilder let menu: Menu
 
   private var label: String {
@@ -258,6 +263,16 @@ private struct AppTile<Menu: View>: View {
               .offset(x: 6, y: -6)
           }
         }
+        .overlay(alignment: .bottomTrailing) {
+          if running {
+            Circle()
+              .fill(.green)
+              .frame(width: 10, height: 10)
+              .overlay { Circle().stroke(Color(.systemBackground), lineWidth: 2) }
+              .offset(x: 2, y: 2)
+              .accessibilityHidden(true)
+          }
+        }
         .contentShape(.contextMenuPreview, Squircle())
         .contextMenu { menu }
       Text(label)
@@ -268,6 +283,7 @@ private struct AppTile<Menu: View>: View {
     .frame(maxWidth: .infinity)
     .contentShape(.rect)
     .accessibilityElement(children: .combine)
+    .accessibilityValue(running ? "Running" : "")
   }
 
   @ViewBuilder private var iconView: some View {
@@ -309,7 +325,7 @@ private struct ProgressPie: View {
   }
 }
 
-private struct PieSlice: Shape {
+private nonisolated struct PieSlice: Shape {
   var fraction: Double
 
   var animatableData: Double {

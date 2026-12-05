@@ -25,6 +25,26 @@ Snail installs from a manifest URL. You can paste the URL in the app or open `sn
 
 App metadata comes from the app's `package.json`: `version` and the `snail` key (`id`, `name`, `icon`, `entry`, `minHostApi`). Set `minHostApi` to the bridge level the app needs: 1 for the original bridge, 2 for the embedded camera. Older Snail builds refuse to install apps that need a newer level. Set `iconBorder: true` for an icon that blends into the background, such as a white one; Snail then draws a hairline around it.
 
+## Running apps
+
+The X button returns to the app grid. Apps that opt into background retention keep their session in memory. Tapping a running app's icon resumes the same page without reloading. A green dot marks running apps. Long-press an icon and choose **Close App** to end its session. `snail.app.close()` also ends the session. Updating or removing an app closes its running session.
+
+Apps close by default when you return to the grid or switch apps. Set `snail.runsInBackground` to `true` in the app's `package.json` to keep its session open:
+
+```json
+{
+  "snail": {
+    "id": "example",
+    "name": "Example",
+    "runsInBackground": true
+  }
+}
+```
+
+The packer copies `runsInBackground` into both manifests. An omitted field or `false` closes the session when you leave it. Sessions last until explicitly closed or Snail exits. They are not restored after a restart. WebKit can throttle hidden pages, and iOS can suspend Snail in the background, so retained sessions do not guarantee continuous JavaScript execution.
+
+Apps receive `visibility` events when shown or hidden, and when Snail enters the foreground or background. Hidden applets pause camera capture while preserving their camera settings and captured photos. Returning to an applet resumes its camera unless another applet has taken it.
+
 ## Releasing Snail
 
 Push a `v<version>` tag on a commit in `main`. [release-host.yml](.github/workflows/release-host.yml) builds an unsigned `Snail.ipa` and publishes it with a SideStore source. SideStore signs the IPA with your Apple ID when it installs it, so CI needs no certificate or team. Add this URL as a SideStore source to install Snail and get updates:

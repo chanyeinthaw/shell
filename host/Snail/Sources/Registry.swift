@@ -28,6 +28,8 @@ nonisolated enum InstallError: LocalizedError {
 ///     staging/          bundles being unpacked, swapped into apps/ once valid
 @Observable final class Registry {
   private(set) var apps: [InstalledApp] = []
+  /// Releases any running session before its bundle is replaced or removed.
+  @ObservationIgnored var onAppWillChange: ((String) -> Void)?
 
   /// Installs and updates in flight, keyed by app id. Home screen tiles render these.
   private(set) var activities: [String: Activity] = [:]
@@ -133,6 +135,7 @@ nonisolated enum InstallError: LocalizedError {
   }
 
   func uninstall(_ app: InstalledApp) async {
+    onAppWillChange?(app.id)
     try? FileManager.default.removeItem(at: bundleDir(for: app.id))
     // Clear the store rather than delete it: WKWebsiteDataStore.remove(forIdentifier:) crashes inside
     // WebKit (null RunLoop in removeDataStoreWithIdentifierImpl) on iOS 27. An empty store is harmless.
@@ -179,6 +182,7 @@ nonisolated enum InstallError: LocalizedError {
   private func commit(staged: URL, manifest: Manifest, manifestURL: URL?, sha256: String) throws -> InstalledApp {
     let fm = FileManager.default
     let dest = bundleDir(for: manifest.id)
+    onAppWillChange?(manifest.id)
     if fm.fileExists(atPath: dest.path) {
       _ = try fm.replaceItemAt(dest, withItemAt: staged)
     } else {

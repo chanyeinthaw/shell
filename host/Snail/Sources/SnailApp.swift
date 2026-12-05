@@ -5,6 +5,7 @@ import UserNotifications
 struct SnailApp: App {
   @UIApplicationDelegateAdaptor private var delegate: AppDelegate
   @State private var model = AppModel.shared
+  @Environment(\.scenePhase) private var scenePhase
 
   var body: some Scene {
     WindowGroup {
@@ -13,37 +14,69 @@ struct SnailApp: App {
         .tint(.primary)
         .onOpenURL { model.handle(url: $0) }
         .task { await model.installSeeds() }
+        .onChange(of: scenePhase) {
+          guard scenePhase != .inactive else { return }
+          model.setForeground(scenePhase == .active)
+        }
     }
   }
 }
 
-/// Routes deep links and notification taps to mini apps and owns the one that's on screen.
+/// Owns running mini apps and routes deep links and notification taps to them.
 @Observable final class AppModel {
   static let shared = AppModel()
 
   let registry = Registry()
+  private(set) var sessions: [String: MiniAppSession] = [:]
   var active: MiniAppSession?
+  private var foreground = true
   var error: String?
   /// Non-error feedback, e.g. update results.
   var notice: String?
 
-  /// Opens `appID` at `path`. If it's already on screen, the app gets an `open` event instead of a reload.
-  func open(_ appID: String, path: String = "/") {
-    if let active, active.app.id == appID {
-      return active.emit("open", ["path": path])
-    }
-    // Like the Home Screen: an app that's downloading or installing can't be opened yet.
-    guard registry.activities[appID] == nil else { return }
-    guard let app = registry.app(appID) else { return error = "\(appID) isn't installed" }
-    close()
-    let session = MiniAppSession(app: app, bundleDir: registry.bundleDir(for: app.id), path: path)
-    session.onClose = { [weak self] in self?.close() }
-    active = session
+  init() {
+    registry.onAppWillChange = { [weak self] id in self?.close(id) }
   }
 
-  func close() {
-    active?.tearDown()
+  /// Reuses an existing session; deep links deliver an `open` event without reloading it.
+  func open(_ appID: String, path: String? = nil) {
+    // An app that's downloading or installing can't be opened yet.
+    guard registry.activities[appID] == nil else { return }
+    guard let app = registry.app(appID) else { return error = "\(appID) isn't installed" }
+    if active?.id != appID { dismiss() }
+    let session: MiniAppSession
+    if let running = sessions[appID] {
+      session = running
+      if let path { session.emit("open", ["path": path]) }
+    } else {
+      session = MiniAppSession(app: app, bundleDir: registry.bundleDir(for: app.id), path: path ?? "/")
+      session.onClose = { [weak self] in self?.close(appID) }
+      sessions[appID] = session
+    }
+    active = session
+    session.camera.setVisible(true)
+    session.setForeground(foreground)
+  }
+
+  /// Returns home, retaining the session only when its manifest opts in.
+  func dismiss() {
+    guard let session = active else { return }
     active = nil
+    session.camera.setVisible(false)
+    session.setForeground(false)
+    if session.app.manifest.runsInBackground != true { close(session.id) }
+  }
+
+  /// Explicitly closes a running app, including one in the background.
+  func close(_ appID: String) {
+    guard let session = sessions.removeValue(forKey: appID) else { return }
+    if active?.id == appID { active = nil }
+    session.tearDown()
+  }
+
+  func setForeground(_ foreground: Bool) {
+    self.foreground = foreground
+    active?.setForeground(foreground)
   }
 
   /// A manifest that can't be fetched alerts; after that, progress and failures show on the app's tile.
