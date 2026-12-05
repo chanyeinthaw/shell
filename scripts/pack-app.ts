@@ -13,7 +13,8 @@
  * --tag fails unless it equals `v<version>`, so a release can't ship the wrong build.
  * --seed copies the zip into host/Seed so Debug builds of the host install it on launch.
  *
- * Manifest fields come from the app's package.json: `version` plus the `snail` key (id, name, icon, entry).
+ * Manifest fields come from the app's package.json: `version` plus the `snail` key (id, name, icon, entry,
+ * minHostApi). `minHostApi` defaults to 1; set it to the bridge level the app needs (2 for the camera).
  * Also used by .github/workflows/release-app.yml for apps in other repos.
  */
 import { execFileSync } from "node:child_process"
@@ -38,14 +39,14 @@ const appDir = existsSync(join(app, "package.json")) ? resolve(app) : join(root,
 
 interface AppPackage {
   version: string
-  snail?: { id: string; name: string; icon?: string; entry?: string }
+  snail?: { id: string; name: string; icon?: string; entry?: string; minHostApi?: number }
 }
 const pkg = JSON.parse(readFileSync(join(appDir, "package.json"), "utf8")) as AppPackage
 if (!pkg.snail) throw new Error(`${appDir}/package.json has no "snail" key (id, name, icon)`)
 if (values.tag && values.tag !== `v${pkg.version}`) {
   throw new Error(`tag ${values.tag} doesn't match package.json version ${pkg.version}`)
 }
-const manifest = { ...pkg.snail, version: pkg.version, minHostApi: 1 }
+const manifest = { minHostApi: 1, ...pkg.snail, version: pkg.version }
 
 execFileSync("pnpm", ["run", "build"], { cwd: appDir, stdio: "inherit" })
 

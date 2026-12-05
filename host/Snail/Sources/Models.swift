@@ -35,5 +35,6 @@ nonisolated struct InstalledApp: Codable, Hashable, Identifiable, Sendable {
   var id: String { manifest.id }
 }
 
-/// Bridge version reported to apps and compared against `minHostApi`.
-nonisolated let hostApiVersion = 1
+/// Bridge version reported to apps and compared against `minHostApi`; older hosts refuse newer apps.
+/// 1: original bridge. 2: embedded camera (`camera.*`).
+nonisolated let hostApiVersion = 2
