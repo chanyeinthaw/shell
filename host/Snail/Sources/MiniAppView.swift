@@ -15,7 +15,7 @@ struct MiniAppView: View {
   var body: some View {
     VStack(spacing: 0) {
       header
-      WebView(webView: session.webView)
+      WebView(view: session.container)
         .overlay {
           if session.launching {
             ZStack {
@@ -46,6 +46,7 @@ struct MiniAppView: View {
     }
     .onChange(of: scenePhase) {
       guard scenePhase != .inactive else { return }
+      if scenePhase == .background { Task { await session.camera.stop(notify: true) } }
       session.emit("visibility", scenePhase == .active ? "foreground" : "background")
     }
   }
@@ -99,7 +100,7 @@ private struct ToastView: View {
 }
 
 private struct WebView: UIViewRepresentable {
-  let webView: WKWebView
-  func makeUIView(context: Context) -> WKWebView { webView }
-  func updateUIView(_ view: WKWebView, context: Context) {}
+  let view: UIView
+  func makeUIView(context: Context) -> UIView { view }
+  func updateUIView(_ view: UIView, context: Context) {}
 }

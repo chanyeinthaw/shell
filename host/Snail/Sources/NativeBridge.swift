@@ -1,3 +1,4 @@
+import AVFoundation
 import LocalAuthentication
 import UIKit
 import UserNotifications
@@ -166,12 +167,75 @@ final class NativeBridge: NSObject, WKScriptMessageHandlerWithReply {
       UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["\(appID):\(try params.decode(P.self).id)"])
       return nil
 
+    case "camera.start":
+      struct P: Decodable { var facing: String; var detect: [String]; var region: CSSRect? }
+      let p: P = try params.decode()
+      try await camera {
+        try await session.camera.start(facing: Self.position(p.facing), detect: CaptureSession.types(p.detect), region: p.region?.cgRect)
+      }
+      return nil
+
+    case "camera.stop":
+      await session.camera.stop()
+      return nil
+
+    case "camera.capture":
+      struct P: Decodable { var quality: Double }
+      let quality = try params.decode(P.self).quality
+      return try await camera { try await session.camera.capturePhoto(quality: quality) }
+
+    case "camera.setFacing":
+      struct P: Decodable { var facing: String }
+      let facing = Self.position(try params.decode(P.self).facing)
+      try await camera { try await session.camera.setFacing(facing) }
+      return nil
+
+    case "camera.setTorch":
+      struct P: Decodable { var on: Bool }
+      let on = try params.decode(P.self).on
+      try await camera { try await session.camera.setTorch(on) }
+      return nil
+
+    case "camera.setZoom":
+      struct P: Decodable { var factor: Double }
+      let factor = try params.decode(P.self).factor
+      try await camera { try await session.camera.setZoom(factor) }
+      return nil
+
+    case "camera.setRegion":
+      struct P: Decodable { var region: CSSRect? }
+      let region = try params.decode(P.self).region
+      guard session.camera.isActive else { throw Failure(code: .failed, message: "Camera isn't started") }
+      await session.camera.setRegion(region.map { $0.width <= 0 || $0.height <= 0 ? .paused : .rect($0.cgRect) } ?? .full)
+      return nil
+
     default:
       throw Failure(code: .unavailable, message: "Unknown method \(method)")
     }
   }
 
   private struct TitleMessage: Decodable { var title: String; var message: String? }
+
+  /// `Rect` from the SDK: CSS px relative to the viewport, which matches web view points.
+  private struct CSSRect: Decodable {
+    var x, y, width, height: Double
+    var cgRect: CGRect { CGRect(x: x, y: y, width: width, height: height) }
+  }
+
+  private static func position(_ facing: String) -> AVCaptureDevice.Position { facing == "front" ? .front : .back }
+
+  /// Maps camera failures onto bridge error codes.
+  private func camera<T>(_ body: () async throws -> T) async throws -> T {
+    do { return try await body() }
+    catch let failure as CameraController.Failure {
+      throw switch failure {
+      case .notStarted: Failure(code: .failed, message: "Camera isn't started")
+      case .denied: Failure(code: .denied, message: "Camera access is off for Snail")
+      case let .unavailable(message): Failure(code: .unavailable, message: message)
+      case let .failed(message): Failure(code: .failed, message: message)
+      }
+    }
+  }
 
   // MARK: - UI
 

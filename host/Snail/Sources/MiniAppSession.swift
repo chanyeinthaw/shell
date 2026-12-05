@@ -7,6 +7,13 @@ import WebKit
 @Observable final class MiniAppSession: NSObject, Identifiable {
   let app: InstalledApp
   let webView: WKWebView
+  /// What the chrome shows: the camera preview (when running) beneath the web view.
+  let container: MiniAppContainer
+  @ObservationIgnored lazy var camera: CameraController = {
+    let camera = CameraController(appID: app.id, webView: webView) { [weak self] event, payload in self?.emit(event, payload) }
+    container.insertBackground(camera.preview)
+    return camera
+  }()
   var title: String
   var toast: Toast?
   /// True until the first page load ends; the chrome shows a splash with the app icon meanwhile.
@@ -29,7 +36,10 @@ import WebKit
 
     let config = WKWebViewConfiguration()
     config.websiteDataStore = WKWebsiteDataStore(forIdentifier: app.dataStoreID)
-    config.setURLSchemeHandler(SchemeHandler(bundleDir: bundleDir, entry: app.manifest.entryPath), forURLScheme: SchemeHandler.scheme)
+    config.setURLSchemeHandler(
+      SchemeHandler(bundleDir: bundleDir, entry: app.manifest.entryPath, filesDir: CameraController.filesDir(for: app.id)),
+      forURLScheme: SchemeHandler.scheme
+    )
     config.allowsInlineMediaPlayback = true
     config.userContentController.addUserScript(WKUserScript(
       source: """
@@ -38,9 +48,26 @@ import WebKit
       injectionTime: .atDocumentStart,
       forMainFrameOnly: true
     ))
+    // Apps should feel native: no pinch zoom and no zoom-in when focusing inputs under 16px.
+    config.userContentController.addUserScript(WKUserScript(
+      source: """
+      document.querySelectorAll('meta[name="viewport"]').forEach((m) => m.remove())
+      document.head.appendChild(Object.assign(document.createElement("meta"), {
+        name: "viewport",
+        content: "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover",
+      }))
+      """,
+      injectionTime: .atDocumentEnd,
+      forMainFrameOnly: true
+    ))
     webView = WKWebView(frame: .zero, configuration: config)
     webView.isInspectable = true
     webView.allowsBackForwardNavigationGestures = true
+    webView.scrollView.keyboardDismissMode = .interactive
+    webView.hideKeyboardAccessoryBar()
+    // The container resizes the web view for the keyboard; WebKit must not add its own insets.
+    webView.scrollView.contentInsetAdjustmentBehavior = .never
+    container = MiniAppContainer(webView: webView)
     super.init()
 
     config.userContentController.addScriptMessageHandler(NativeBridge(session: self), contentWorld: .page, name: "snail")
@@ -57,6 +84,7 @@ import WebKit
   func tearDown() {
     webView.configuration.userContentController.removeAllScriptMessageHandlers()
     toastTask?.cancel()
+    camera.tearDown()
   }
 
   /// Delivers an event to `snail.on(event, …)` listeners.
@@ -116,5 +144,27 @@ extension MiniAppSession: WKNavigationDelegate, WKUIDelegate {
   func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
     if let url = action.request.url { UIApplication.shared.open(url) }
     return nil
+  }
+}
+
+extension WKWebView {
+  /// Removes the ‹ › ✓ bar WebKit shows above the keyboard. WebKit has no API for it, so this swaps
+  /// the private content view's class for a subclass whose `inputAccessoryView` is nil (the same
+  /// approach react-native-webview uses). Swipe down on the page to dismiss the keyboard instead.
+  func hideKeyboardAccessoryBar() {
+    guard let content = scrollView.subviews.first(where: { NSStringFromClass(type(of: $0)).hasPrefix("WKContent") }) else { return }
+    let base: AnyClass = type(of: content)
+    let name = "\(NSStringFromClass(base))_SnailNoAccessory"
+    let subclass: AnyClass
+    if let existing = NSClassFromString(name) {
+      subclass = existing
+    } else {
+      guard let created = objc_allocateClassPair(base, name, 0) else { return }
+      let noAccessory: @convention(block) (AnyObject) -> UIView? = { _ in nil }
+      class_addMethod(created, #selector(getter: UIResponder.inputAccessoryView), imp_implementationWithBlock(noAccessory), "@@:")
+      objc_registerClassPair(created)
+      subclass = created
+    }
+    object_setClass(content, subclass)
   }
 }

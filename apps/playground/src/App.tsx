@@ -1,9 +1,21 @@
 import { snail, SnailError } from "@snail/sdk"
-import { Button, Typography } from "@snail/ui"
+import { Button, Input, Typography } from "@snail/ui"
 import { useEffect, useState, type ReactNode } from "react"
+import { CameraScreen } from "./CameraScreen"
+import { ScanScreen } from "./ScanScreen"
+
+type Screen = "home" | "camera" | "scan" | "scan-scroll"
 
 /** Exercises every bridge call. Each button logs its result to the list at the bottom. */
 export function App() {
+  const [screen, setScreen] = useState<Screen>("home")
+  const home = () => setScreen("home")
+  if (screen === "camera") return <CameraScreen onClose={home} />
+  if (screen === "scan" || screen === "scan-scroll") return <ScanScreen scrolling={screen === "scan-scroll"} onClose={home} />
+  return <Home open={setScreen} />
+}
+
+function Home({ open }: { open: (screen: Screen) => void }) {
   const [log, setLog] = useState<string[]>([])
   const [path, setPath] = useState(location.pathname)
 
@@ -37,6 +49,19 @@ export function App() {
         Route: <code className="font-mono">{path}</code>
         {snail.available ? "" : " · not running in Snail"}
       </Typography>
+
+      <section className="flex flex-col gap-3">
+        <Typography variant="subtitle" level={1}>
+          Keyboard
+        </Typography>
+        <Input label="Name" />
+      </section>
+
+      <Section title="Camera">
+        <Action onClick={() => open("camera")}>Camera</Action>
+        <Action onClick={() => open("scan")}>Scan</Action>
+        <Action onClick={() => open("scan-scroll")}>Scan (scrolling)</Action>
+      </Section>
 
       <Section title="Dialogs">
         <Action onClick={run("alert", () => snail.ui.alert({ title: "Hello", message: "From the playground" }))}>Alert</Action>

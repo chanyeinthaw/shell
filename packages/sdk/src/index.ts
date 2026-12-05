@@ -27,6 +27,8 @@ export type ColorScheme = "light" | "dark"
 export interface SnailEvents {
   /** A deep link or notification tap targeted this app while it was already open. */
   open: { path: string }
+  /** A code entered the camera's detection region. Fires once per appearance. */
+  "camera.code": { value: string; symbology: Symbology }
   appearance: ColorScheme
   visibility: "foreground" | "background"
 }
@@ -39,6 +41,36 @@ export interface NotificationRequest {
   at: Date
   /** Route opened when the notification is tapped. Defaults to "/". */
   path?: string
+}
+
+/** CSS px, relative to the viewport. */
+export interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export type Symbology = "qr" | "ean13" | "code128" | "pdf417"
+export type Facing = "back" | "front"
+
+export interface CameraOptions {
+  /** Default "back". */
+  facing?: Facing
+  /** Detect codes and emit `camera.code` events. Omit for a plain camera. */
+  detect?: Symbology[]
+  /**
+   * Detection region. An element is tracked through scroll, resize and keyboard changes;
+   * a Rect stays fixed until `setRegion`. Defaults to the full preview.
+   */
+  region?: HTMLElement | Rect
+}
+
+export interface Photo {
+  /** Same-origin URL (`miniapp://<id>/__snail/files/<uuid>.jpg`) usable in <img> and fetch(). Deleted when the app closes. */
+  url: string
+  width: number
+  height: number
 }
 
 /**
@@ -67,6 +99,14 @@ interface BridgeMethods {
   "auth.biometric": [{ reason: string }, boolean]
   "notifications.schedule": [{ id: string; title: string; body?: string; at: number; path?: string }, null]
   "notifications.cancel": [{ id: string }, null]
+  "camera.start": [{ facing: Facing; detect: Symbology[]; region: Rect | null }, null]
+  "camera.stop": [Record<string, never>, null]
+  "camera.capture": [{ quality: number }, Photo]
+  "camera.setFacing": [{ facing: Facing }, null]
+  "camera.setTorch": [{ on: boolean }, null]
+  "camera.setZoom": [{ factor: number }, null]
+  /** `null` = full preview; an empty rect pauses detection. */
+  "camera.setRegion": [{ region: Rect | null }, null]
 }
 
 type Method = keyof BridgeMethods
@@ -133,8 +173,92 @@ const listeners = new Map<keyof SnailEvents, Set<(payload: never) => void>>()
 
 window.__snail = {
   emit(event, payload) {
+    // Internal: the host stopped the camera itself (backgrounded, closed, another app took it).
+    if (event === "camera.stopped") return cameraStopped()
     listeners.get(event as keyof SnailEvents)?.forEach((cb) => cb(payload as never))
   },
+}
+
+// MARK: Camera region tracking
+
+const EMPTY: Rect = { x: 0, y: 0, width: 0, height: 0 }
+
+/** Element's box in the visible viewport (what the native preview shows), clipped; empty when off-screen. */
+const measure = (el: HTMLElement): Rect => {
+  const box = el.getBoundingClientRect()
+  const vv = window.visualViewport
+  const [ox, oy] = [vv?.offsetLeft ?? 0, vv?.offsetTop ?? 0]
+  const [vw, vh] = [vv?.width ?? window.innerWidth, vv?.height ?? window.innerHeight]
+  const left = Math.max(box.left - ox, 0)
+  const top = Math.max(box.top - oy, 0)
+  const right = Math.min(box.right - ox, vw)
+  const bottom = Math.min(box.bottom - oy, vh)
+  return right > left && bottom > top ? { x: left, y: top, width: right - left, height: bottom - top } : EMPTY
+}
+
+const sameRect = (a: Rect, b: Rect) =>
+  a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
+
+/**
+ * Re-measures `el` at most once per animation frame on scroll (capture phase, so nested scrollers count),
+ * window and visual-viewport changes and element resizes, sending `camera.setRegion` only on change.
+ * Stops itself, pausing detection, when the element leaves the DOM.
+ */
+const trackElement = (el: HTMLElement, initial: Rect): (() => void) => {
+  let last = initial
+  let frame = 0
+  const update = () => {
+    frame = 0
+    if (!el.isConnected) {
+      stopTracking()
+      void call("camera.setRegion", { region: EMPTY }).catch(() => {})
+      return
+    }
+    const next = measure(el)
+    if (sameRect(next, last)) return
+    last = next
+    void call("camera.setRegion", { region: next }).catch(() => {})
+  }
+  const schedule = () => {
+    frame ||= requestAnimationFrame(update)
+  }
+  const options = { capture: true, passive: true } as const
+  const resize = new ResizeObserver(schedule)
+  resize.observe(el)
+  window.addEventListener("scroll", schedule, options)
+  window.addEventListener("resize", schedule)
+  window.visualViewport?.addEventListener("resize", schedule)
+  window.visualViewport?.addEventListener("scroll", schedule)
+  return () => {
+    cancelAnimationFrame(frame)
+    resize.disconnect()
+    window.removeEventListener("scroll", schedule, options)
+    window.removeEventListener("resize", schedule)
+    window.visualViewport?.removeEventListener("resize", schedule)
+    window.visualViewport?.removeEventListener("scroll", schedule)
+  }
+}
+
+let cameraActive = false
+let untrack: (() => void) | null = null
+
+function stopTracking() {
+  untrack?.()
+  untrack = null
+}
+
+function cameraStopped() {
+  cameraActive = false
+  stopTracking()
+}
+
+/** Resolves a region to what crosses the bridge, and starts tracking when it's an element. */
+const applyRegion = (region: HTMLElement | Rect | null | undefined): { rect: Rect | null; track: () => void } => {
+  if (region instanceof HTMLElement) {
+    const rect = measure(region)
+    return { rect, track: () => (untrack = trackElement(region, rect)) }
+  }
+  return { rect: region ?? null, track: () => {} }
 }
 
 const bytesToBase64 = (bytes: Uint8Array) => {
@@ -215,6 +339,41 @@ export const snail = {
     schedule: ({ at, ...rest }: NotificationRequest) =>
       call("notifications.schedule", { ...rest, at: at.getTime() }).then(() => {}),
     cancel: (id: string) => call("notifications.cancel", { id }).then(() => {}),
+  },
+  /**
+   * Live camera rendered beneath the app's web view. Make the page background transparent
+   * where the camera should show. Only one app can use the camera at a time.
+   */
+  camera: {
+    /** Rejects `denied` without permission, `unavailable` without a camera. */
+    start: async ({ facing = "back", detect = [], region }: CameraOptions = {}) => {
+      stopTracking()
+      const { rect, track } = applyRegion(region)
+      await call("camera.start", { facing, detect, region: rect })
+      cameraActive = true
+      track()
+    },
+    stop: async () => {
+      cameraStopped()
+      await call("camera.stop", {})
+    },
+    /** `quality` is JPEG quality, 0–1 (default 0.9). */
+    capture: ({ quality = 0.9 }: { quality?: number } = {}) => call("camera.capture", { quality }),
+    setFacing: (facing: Facing) => call("camera.setFacing", { facing }).then(() => {}),
+    /** Rejects `unavailable` on the front camera. */
+    setTorch: (on: boolean) => call("camera.setTorch", { on }).then(() => {}),
+    /** Clamped to what the device supports. */
+    setZoom: (factor: number) => call("camera.setZoom", { factor }).then(() => {}),
+    /** `null` = full preview. */
+    setRegion: async (region: HTMLElement | Rect | null) => {
+      stopTracking()
+      const { rect, track } = applyRegion(region)
+      await call("camera.setRegion", { region: rect })
+      track()
+    },
+    get active() {
+      return cameraActive
+    },
   },
   /** Subscribe to a host event. Returns an unsubscribe function. */
   on<E extends keyof SnailEvents>(event: E, cb: (payload: SnailEvents[E]) => void): () => void {

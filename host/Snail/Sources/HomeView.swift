@@ -36,7 +36,11 @@ struct HomeView: View {
       }
       .refreshable { await updateAll() }
       .navigationTitle("Apps")
+      .navigationBarTitleDisplayMode(.inline)
       .toolbar {
+        ToolbarItem(placement: .principal) { Color.clear }
+        ToolbarItem(placement: .topBarLeading) { BrandTitle() }
+          .hidingSharedBackground()
         ToolbarItem(placement: .primaryAction) {
           Button("Add App", systemImage: "plus") { adding = true }
         }
@@ -76,6 +80,32 @@ struct HomeView: View {
   }
 }
 
+/// Snail glyph + "Apps", leading in the bar.
+private struct BrandTitle: View {
+  var body: some View {
+    HStack(spacing: 8) {
+      Image("Snail")
+        .resizable()
+        .scaledToFit()
+        .frame(height: 22)
+        .accessibilityHidden(true)
+      Text("Apps").font(.title2.bold())
+    }
+    .fixedSize()
+  }
+}
+
+private extension ToolbarContent {
+  /// iOS 26 puts toolbar items on a glass capsule; the title shouldn't have one.
+  @ToolbarContentBuilder func hidingSharedBackground() -> some ToolbarContent {
+    if #available(iOS 26, *) {
+      sharedBackgroundVisibility(.hidden)
+    } else {
+      self
+    }
+  }
+}
+
 struct AppIcon: View {
   let image: UIImage?
   var size: CGFloat = 44
@@ -85,8 +115,12 @@ struct AppIcon: View {
       if let image { Image(uiImage: image).resizable().scaledToFill() } else { Color.secondary.opacity(0.2) }
     }
     .frame(width: size, height: size)
-    .clipShape(.rect(cornerRadius: size * 0.225, style: .continuous))
+    .clipShape(shape)
+    // Hairline so white icons don't dissolve into a white background.
+    .overlay { shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 1 / 3) }
   }
+
+  private var shape: RoundedRectangle { .rect(cornerRadius: size * 0.225, style: .continuous) }
 }
 
 /// Icon + name. The context menu hangs off the icon alone so the long-press preview is just the

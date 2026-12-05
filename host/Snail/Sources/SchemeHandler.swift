@@ -1,18 +1,21 @@
 import UniformTypeIdentifiers
 import WebKit
 
-/// Serves `miniapp://<id>/…` from the app's bundle directory and `/_snail/…` from the host's Runtime folder.
+/// Serves `miniapp://<id>/…` from the app's bundle directory, `/_snail/…` from the host's Runtime folder
+/// and `/__snail/files/…` from the app's camera photos (one handler per app, so no app can read another's).
 /// Extensionless paths that don't exist fall back to the entry file so client-side routing works.
 final class SchemeHandler: NSObject, WKURLSchemeHandler {
   static let scheme = "miniapp"
 
   private let bundleDir: URL
   private let entry: String
+  private let filesDir: URL
   private let runtimeDir = Bundle.main.resourceURL!.appending(path: "Runtime")
 
-  init(bundleDir: URL, entry: String) {
+  init(bundleDir: URL, entry: String, filesDir: URL) {
     self.bundleDir = bundleDir
     self.entry = entry
+    self.filesDir = filesDir
   }
 
   func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
@@ -31,9 +34,13 @@ final class SchemeHandler: NSObject, WKURLSchemeHandler {
   func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
 
   private func resolve(_ path: String) -> URL? {
-    let (base, relative) = path.hasPrefix("/_snail/")
-      ? (runtimeDir, String(path.dropFirst("/_snail/".count)))
-      : (bundleDir, String(path.drop { $0 == "/" }))
+    let (base, relative) = if path.hasPrefix("/_snail/") {
+      (runtimeDir, String(path.dropFirst("/_snail/".count)))
+    } else if path.hasPrefix("/__snail/files/") {
+      (filesDir, String(path.dropFirst("/__snail/files/".count)))
+    } else {
+      (bundleDir, String(path.drop { $0 == "/" }))
+    }
     let candidate = base.appending(path: relative).standardizedFileURL
     // Keep `..` from escaping the bundle into another app's files.
     guard candidate.path.hasPrefix(base.standardizedFileURL.path) else { return nil }

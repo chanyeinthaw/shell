@@ -46,7 +46,7 @@ const source = {
       appPermissions: {
         entitlements: [],
         privacy: {
-          NSCameraUsageDescription: "Mini apps can scan QR codes.",
+          NSCameraUsageDescription: "Mini apps can use the camera.",
           NSFaceIDUsageDescription: "Mini apps can ask you to confirm with Face ID.",
         },
       },
