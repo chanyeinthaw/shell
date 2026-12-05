@@ -22,9 +22,11 @@ jobs:
       - name: Require the tag to be on main
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
 
+      # Only runs node scripts; no install, so skip the automatic pnpm cache setup.
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+          package-manager-cache: false
 
       - name: Generate Xcode project
         run: |
