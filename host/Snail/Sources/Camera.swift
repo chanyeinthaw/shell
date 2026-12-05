@@ -299,7 +299,7 @@ nonisolated final class CaptureSession: NSObject, @unchecked Sendable {
   }
 }
 
-extension CaptureSession: AVCapturePhotoCaptureDelegate {
+nonisolated extension CaptureSession: AVCapturePhotoCaptureDelegate {
   /// Called on AVFoundation's queue; encodes here, then settles the request on `queue`.
   func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: (any Error)?) {
     let id = photo.resolvedSettings.uniqueID
@@ -312,7 +312,7 @@ extension CaptureSession: AVCapturePhotoCaptureDelegate {
   }
 }
 
-extension CaptureSession: AVCaptureMetadataOutputObjectsDelegate {
+nonisolated extension CaptureSession: AVCaptureMetadataOutputObjectsDelegate {
   private static let symbologies: [AVMetadataObject.ObjectType: String] = [.qr: "qr", .ean13: "ean13", .code128: "code128", .pdf417: "pdf417"]
 
   /// Delivered on `queue`.
