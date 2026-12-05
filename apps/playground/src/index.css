@@ -1,0 +1,7 @@
+@import "tailwindcss";
+@import "@snail/ui/styles.css";
+
+/* The UI kit is light-only. */
+:root {
+  color-scheme: light;
+}

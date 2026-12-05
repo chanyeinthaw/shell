@@ -1,0 +1,15 @@
+{
+  "name": "snail",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.4.2",
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "pack:app": "node scripts/pack-app.ts",
+    "host:gen": "cd host && xcodegen generate"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "@types/node": "^24.0.0"
+  }
+}

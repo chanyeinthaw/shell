@@ -1,0 +1,70 @@
+# Snail
+
+An iOS host for personal web mini apps. Each app runs in its own WKWebView at `miniapp://<id>/` with an isolated data store, and calls native APIs through `@snail/sdk`.
+
+```
+host/            SwiftUI host (XcodeGen spec in host/project.yml)
+packages/sdk     @snail/sdk: bridge client and types
+packages/ui      @snail/ui: components, based on World's mini-apps UI kit (MIT)
+apps/*           mini apps
+scripts/         pack-app.ts
+```
+
+## Commands
+
+```sh
+pnpm install
+pnpm host:gen                       # regenerate host/Snail.xcodeproj
+pnpm pack:app playground            # release/<id>/{manifest.json, <id>-<version>.zip, icon.png}
+pnpm pack:app playground --seed     # also bundle it into Debug host builds
+```
+
+## Install and update
+
+Snail installs from a manifest URL. You can paste the URL in the app or open `snail://install?url=<manifest>`. The manifest's `bundle` can be absolute or relative to the manifest URL. Snail verifies the zip against `sha256`, checks that the `manifest.json` inside the zip has the same id and version, and then swaps the bundle into place. To update, pull to refresh on the home screen, or long-press an app's icon and choose Check for Update. Either way, Snail re-fetches the same manifest URL.
+
+App metadata comes from the app's `package.json`: `version` and the `snail` key (`id`, `name`, `icon`, `entry`).
+
+## Releasing Snail
+
+Push a `v<version>` tag on a commit in `main`. [release-host.yml](.github/workflows/release-host.yml) builds an unsigned `Snail.ipa` and publishes it with a SideStore source. SideStore signs the IPA with your Apple ID when it installs it, so CI needs no certificate or team. Add this URL as a SideStore source to install Snail and get updates:
+
+```
+https://github.com/chanyeinthaw/snail/releases/latest/download/source.json
+```
+
+## Mini apps in other repos
+
+Use one app per repo, with a `snail` key in `package.json`:
+
+```json
+{
+  "version": "1.0.0",
+  "snail": { "id": "dev.chan.notes", "name": "Notes", "icon": "icon.png" },
+  "dependencies": {
+    "@snail/sdk": "github:chanyeinthaw/snail#path:/packages/sdk",
+    "@snail/ui": "github:chanyeinthaw/snail#path:/packages/ui"
+  }
+}
+```
+
+Release with the reusable workflow:
+
+```yaml
+# .github/workflows/release.yml
+on: { push: { tags: ["v*"] } }
+permissions: { contents: write }
+jobs:
+  release:
+    uses: chanyeinthaw/snail/.github/workflows/release-app.yml@main
+```
+
+Push a `v<version>` tag that matches `package.json`, then install in Snail from `https://github.com/<owner>/<repo>/releases/latest/download/manifest.json`. Updates come from the same URL.
+
+## Deep links
+
+`snail://open/<appId>/<path>` opens an app at a route. If the app is already open, it gets an `open` event instead of reloading. Notification taps follow the same route.
+
+## Debugging
+
+Web views are inspectable. Open Safari, then Develop → (device) → the mini app.

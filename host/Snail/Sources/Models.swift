@@ -1,0 +1,39 @@
+import Foundation
+
+/// `manifest.json`, both at the install URL and at the root of the bundle zip.
+/// `bundle` and `sha256` are only required in the remote copy.
+nonisolated struct Manifest: Codable, Hashable, Sendable {
+  var id: String
+  var name: String
+  var version: String
+  /// Path inside the bundle.
+  var icon: String?
+  /// Path inside the bundle. Defaults to `index.html`.
+  var entry: String?
+  /// Zip URL, absolute or relative to the manifest URL.
+  var bundle: String?
+  var sha256: String?
+  var minHostApi: Int?
+
+  var entryPath: String { entry ?? "index.html" }
+
+  /// Ids become the `miniapp://<id>` origin host, so they must be valid hostnames.
+  var hasValidID: Bool {
+    id.wholeMatch(of: /[a-z0-9]+(?:[.-][a-z0-9]+)*/) != nil
+  }
+}
+
+nonisolated struct InstalledApp: Codable, Hashable, Identifiable, Sendable {
+  var manifest: Manifest
+  /// Where updates come from. `nil` for debug seeds.
+  var manifestURL: URL?
+  /// Digest of the installed zip.
+  var sha256: String
+  /// Identifier of the app's isolated `WKWebsiteDataStore`.
+  var dataStoreID: UUID
+
+  var id: String { manifest.id }
+}
+
+/// Bridge version reported to apps and compared against `minHostApi`.
+nonisolated let hostApiVersion = 1

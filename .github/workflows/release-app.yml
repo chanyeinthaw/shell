@@ -1,0 +1,57 @@
+# Reusable release for a mini app in its own repo. In the app repo:
+#
+#   on: { push: { tags: ["v*"] } }
+#   permissions: { contents: write }
+#   jobs:
+#     release:
+#       uses: chanyeinthaw/snail/.github/workflows/release-app.yml@main
+#
+# Pushing tag v<version> (must match package.json) builds the app and attaches manifest.json,
+# the bundle zip and the icon to the release. Install in Snail from:
+#   https://github.com/<owner>/<app-repo>/releases/latest/download/manifest.json
+name: Release mini app
+
+on:
+  workflow_call:
+    inputs:
+      app-dir:
+        description: Directory with the app's package.json, relative to the repo root.
+        type: string
+        default: "."
+      snail-ref:
+        description: Snail ref whose pack script to use.
+        type: string
+        default: main
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/checkout@v5
+        with:
+          repository: chanyeinthaw/snail
+          ref: ${{ inputs.snail-ref }}
+          path: .snail
+          sparse-checkout: scripts
+
+      # Uses the app repo's `packageManager` field for the pnpm version.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Pack
+        run: node .snail/scripts/pack-app.ts "${{ inputs.app-dir }}" --tag "$GITHUB_REF_NAME" --out .snail-release
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" .snail-release/* --verify-tag --generate-notes

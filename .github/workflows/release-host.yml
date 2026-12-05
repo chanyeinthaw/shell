@@ -1,0 +1,56 @@
+# Tag a commit on main with v<version> to publish an unsigned Snail.ipa.
+# SideStore re-signs it with your Apple ID on device, so CI needs no certificate or team.
+# Add https://github.com/<owner>/<repo>/releases/latest/download/source.json as a SideStore source
+# to install and get updates.
+name: Release Snail
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Require the tag to be on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          cd host && xcodegen generate
+
+      - name: Build unsigned app
+        run: |
+          xcodebuild -project host/Snail.xcodeproj -scheme Snail -configuration Release \
+            -destination generic/platform=iOS -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION="${GITHUB_REF_NAME#v}" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            build
+
+      - name: Package IPA and SideStore source
+        run: |
+          mkdir -p dist/Payload
+          cp -R build/Build/Products/Release-iphoneos/Snail.app dist/Payload/
+          (cd dist && zip -qry Snail.ipa Payload)
+          node scripts/sidestore-source.ts \
+            --version "${GITHUB_REF_NAME#v}" --build "$GITHUB_RUN_NUMBER" --ipa dist/Snail.ipa \
+            --download-url "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/Snail.ipa" \
+            --icon-url "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/host/Snail/Assets.xcassets/AppIcon.appiconset/icon.png" \
+            --out dist/source.json
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/Snail.ipa dist/source.json --verify-tag --generate-notes

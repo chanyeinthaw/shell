@@ -1,0 +1,120 @@
+import Observation
+import SwiftUI
+import UIKit
+import WebKit
+
+/// One running mini app: its web view, bridge and chrome state. Lives while the app is on screen.
+@Observable final class MiniAppSession: NSObject, Identifiable {
+  let app: InstalledApp
+  let webView: WKWebView
+  var title: String
+  var toast: Toast?
+  /// True until the first page load ends; the chrome shows a splash with the app icon meanwhile.
+  var launching = true
+
+  /// Set by the presenter; closes the app.
+  @ObservationIgnored var onClose: () -> Void = {}
+  @ObservationIgnored private var toastTask: Task<Void, Never>?
+
+  var id: String { app.id }
+
+  struct Toast: Equatable {
+    var message: String
+    var kind: String?
+  }
+
+  init(app: InstalledApp, bundleDir: URL, path: String) {
+    self.app = app
+    title = app.manifest.name
+
+    let config = WKWebViewConfiguration()
+    config.websiteDataStore = WKWebsiteDataStore(forIdentifier: app.dataStoreID)
+    config.setURLSchemeHandler(SchemeHandler(bundleDir: bundleDir, entry: app.manifest.entryPath), forURLScheme: SchemeHandler.scheme)
+    config.allowsInlineMediaPlayback = true
+    config.userContentController.addUserScript(WKUserScript(
+      source: """
+      document.documentElement.appendChild(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "/_snail/base.css" }))
+      """,
+      injectionTime: .atDocumentStart,
+      forMainFrameOnly: true
+    ))
+    webView = WKWebView(frame: .zero, configuration: config)
+    webView.isInspectable = true
+    webView.allowsBackForwardNavigationGestures = true
+    super.init()
+
+    config.userContentController.addScriptMessageHandler(NativeBridge(session: self), contentWorld: .page, name: "snail")
+    webView.navigationDelegate = self
+    webView.uiDelegate = self
+    load(path: path)
+  }
+
+  func load(path: String) {
+    webView.load(URLRequest(url: Self.url(appID: app.id, path: path)))
+  }
+
+  /// Breaks the bridge's retain cycle. Call when the session goes away.
+  func tearDown() {
+    webView.configuration.userContentController.removeAllScriptMessageHandlers()
+    toastTask?.cancel()
+  }
+
+  /// Delivers an event to `snail.on(event, …)` listeners.
+  func emit(_ event: String, _ payload: some Encodable) {
+    guard let json = try? JSONEncoder().encode(payload), let body = String(data: json, encoding: .utf8) else { return }
+    webView.evaluateJavaScript("window.__snail?.emit(\"\(event)\", \(body))")
+  }
+
+  func showToast(_ toast: Toast) {
+    self.toast = toast
+    toastTask?.cancel()
+    toastTask = Task {
+      try? await Task.sleep(for: .seconds(2.5))
+      guard !Task.isCancelled else { return }
+      self.toast = nil
+    }
+  }
+
+  /// The chrome forces dark; this keeps the web view and anything it presents on the system appearance.
+  func setAppearance(_ scheme: ColorScheme) {
+    webView.overrideUserInterfaceStyle = scheme == .dark ? .dark : .light
+  }
+
+  /// Top-most controller above the web view, or `nil` when it isn't on screen.
+  var presenter: UIViewController? {
+    var top = webView.window?.rootViewController
+    while let presented = top?.presentedViewController { top = presented }
+    return top
+  }
+
+  /// Presents native UI (alerts, sheets, scanner) over the app in the app's appearance.
+  func present(_ controller: UIViewController, completion: (() -> Void)? = nil) {
+    controller.overrideUserInterfaceStyle = webView.overrideUserInterfaceStyle
+    presenter?.present(controller, animated: true, completion: completion)
+  }
+
+  static func url(appID: String, path: String) -> URL {
+    URL(string: "\(SchemeHandler.scheme)://\(appID)/\(path.drop { $0 == "/" })")!
+  }
+}
+
+extension MiniAppSession: WKNavigationDelegate, WKUIDelegate {
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { launching = false }
+  func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { launching = false }
+  func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { launching = false }
+
+  /// Keeps the app on its own origin; anything else opens outside Snail.
+  func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+    guard let url = action.request.url else { return .cancel }
+    let ownOrigin = url.scheme == SchemeHandler.scheme && url.host() == app.id
+    if ownOrigin || url.scheme == "about" || action.targetFrame?.isMainFrame == false { return .allow }
+    await UIApplication.shared.open(url)
+    return .cancel
+  }
+
+  /// `target="_blank"` and `window.open` go to Safari.
+  func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+    if let url = action.request.url { UIApplication.shared.open(url) }
+    return nil
+  }
+}
