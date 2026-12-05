@@ -6,6 +6,7 @@ import { bodyLimit } from "hono/body-limit"
 import { base64url, importJWK, SignJWT } from "jose"
 import { AppTokenInput, ExchangeInput, FlowInput, LibraryInput, LoginInput, RegisterInput, SigningKey } from "./contracts.js"
 import browserScript from "../.generated/auth.txt"
+import { shellIcon } from "./shellIcon.js"
 
 interface Bindings {
   DB: D1Database
@@ -65,9 +66,9 @@ app.get("/authorize", async c => {
   if (!/^[A-Za-z0-9_-]{43}$/.test(challenge) || !/^[A-Za-z0-9-]{16,128}$/.test(state)) throw new HTTPException(400, { message: "Invalid authorization request" })
   const id = crypto.randomUUID()
   await c.env.DB.prepare("INSERT INTO auth_flows (id, pkce_challenge, state, user_id, expires_at) VALUES (?, ?, ?, ?, ?)").bind(id, challenge, state, crypto.randomUUID(), now() + 300).run()
-  // Styled like @shell/ui. The script starts the passkey prompt on load; the buttons only appear if that fails
-  // (no passkey yet, cancelled, or Safari wanting a tap first).
-  return c.html(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Shell</title><style>:root{color-scheme:light;font:16px -apple-system,system-ui,sans-serif;color:#181818;background:#fff}body{margin:0;min-height:100svh;display:grid;place-items:center}main{width:min(340px,86vw);display:grid;gap:12px;text-align:center}main[data-state=auto] .fallback{visibility:hidden}h1{font-size:28px;font-weight:600;margin:0 0 20px}button{font:inherit;font-weight:600;height:56px;border-radius:999px;border:0;background:#181818;color:#fff;cursor:pointer}button.secondary{background:transparent;color:#181818;border:1px solid #e5e5e5}button:disabled{opacity:.4}#error{color:#c4211c;font-size:14px;min-height:1.4em;margin:4px 0 0}</style><main data-flow="${id}" data-state="auto"><h1>Shell</h1><button class="fallback" id="register">Create Passkey</button><button class="fallback secondary" id="login">Sign In with Existing Passkey</button><p id="error" role="alert"></p></main><script type="module" src="/auth.js"></script></html>`)
+  // Just the Shell glyph and one status line; the whole page is the tap target (Safari needs a tap before it
+  // will create a passkey). The script signs in with a saved passkey on load and switches to "create" if that fails.
+  return c.html(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Shell</title><style>:root{color-scheme:light;font:16px -apple-system,system-ui,sans-serif;color:#181818;background:#fff}body{margin:0;min-height:100svh;display:grid;place-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}main{width:min(320px,84vw);display:grid;justify-items:center;gap:8px;text-align:center}svg{width:120px;height:auto;margin-bottom:24px}#status{font-weight:600;margin:0}#hint{color:#717680;font-size:14px;margin:0;min-height:1.4em}#hint.error{color:#c4211c}</style><main data-flow="${id}">${shellIcon}<p id="status">Signing in…</p><p id="hint"></p></main><script type="module" src="/auth.js"></script></html>`)
 })
 app.post("/passkeys/options", async c => {
   const { flowId, mode } = await input(FlowInput, c.req.raw)

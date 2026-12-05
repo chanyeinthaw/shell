@@ -12,8 +12,8 @@ const AuthenticationOptions = Schema.Struct({ challenge: Schema.String, rpId: Sc
 const Callback = Schema.Struct({ callback: Schema.String })
 const Failure = Schema.Struct({ error: Schema.String })
 const main = document.querySelector("main")!
-const error = document.querySelector<HTMLParagraphElement>("#error")!
-const buttons = document.querySelectorAll<HTMLButtonElement>("button")
+const status = document.querySelector<HTMLParagraphElement>("#status")!
+const hint = document.querySelector<HTMLParagraphElement>("#hint")!
 const post = async <A>(path: string, body: unknown, schema: Schema.Decoder<A>) => {
   const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
   const result = await response.json()
@@ -31,19 +31,29 @@ const authenticate = async (mode: "login" | "register") => {
   window.location.assign(callback)
 }
 
-for (const mode of ["login", "register"] as const) {
-  document.getElementById(mode)!.addEventListener("click", async () => {
-    buttons.forEach(button => { button.disabled = true })
-    error.textContent = ""
-    try {
-      await authenticate(mode)
-    } catch (cause) {
-      error.textContent = cause instanceof Error ? cause.message : "Sign-in failed"
-      buttons.forEach(button => { button.disabled = false })
-    }
-  })
+const show = (text: string, detail = "", isError = false) => {
+  status.textContent = text
+  hint.textContent = detail
+  hint.classList.toggle("error", isError)
 }
 
-// Most sign-ins end here: the system passkey sheet opens straight away and the page never shows buttons.
-// Any failure (no passkey for this site, cancelled, or a required tap) quietly reveals the fallback.
-authenticate("login").catch(() => { main.dataset.state = "ready" })
+// login (on load) → create (one tap anywhere) → failed (close and retry from Shell).
+let state: "busy" | "create" | "failed" = "busy"
+
+document.body.addEventListener("click", async () => {
+  if (state !== "create") return
+  state = "busy"
+  show("Creating passkey…")
+  try {
+    await authenticate("register")
+  } catch {
+    state = "failed"
+    show("Couldn't continue", "Close this and try again.", true)
+  }
+})
+
+// Signing in with a saved passkey needs no tap, so the system sheet opens straight away.
+authenticate("login").catch(() => {
+  state = "create"
+  show("Tap to create a passkey", "Already have one? Close this and try again.")
+})
