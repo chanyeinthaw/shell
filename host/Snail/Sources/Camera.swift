@@ -63,11 +63,13 @@ import WebKit
     do {
       try await capture.start(facing: facing, detect: detect)
     } catch {
-      if fresh { tearDownPreview() }
+      if fresh { await MainActor.run { tearDownPreview() } }
       throw error
     }
-    self.capture = capture
-    Self.running = self
+    await MainActor.run {
+      self.capture = capture
+      Self.running = self
+    }
     await setRegion(region.map { $0.isEmpty ? .paused : .rect($0) } ?? .full)
   }
 
@@ -77,8 +79,12 @@ import WebKit
     self.capture = nil
     if Self.running === self { Self.running = nil }
     await capture.stop()
-    tearDownPreview()
-    if notify { emit("camera.stopped", [:]) }
+    // Explicit hop: after awaiting the capture queue this has resumed off the main thread on device
+    // (crash in setBackgroundColor from tearDownPreview), and UIKit must only run on main.
+    await MainActor.run {
+      tearDownPreview()
+      if notify { emit("camera.stopped", [:]) }
+    }
   }
 
   private func tearDownPreview() {
@@ -88,16 +94,21 @@ import WebKit
   }
 
   func setRegion(_ region: Region) async {
-    self.region = region
-    guard let capture else { return }
-    let unit = CGRect(x: 0, y: 0, width: 1, height: 1)
-    let interest: CGRect? = switch region {
-    case .full: unit
-    case .paused: nil
-    // CSS px == points: the web view and the preview share the same frame.
-    case let .rect(rect): Self.validInterest(preview.videoLayer.metadataOutputRectConverted(fromLayerRect: rect), within: unit)
+    // The preview layer is UIKit/Core Animation state; read it on main (see `stop`).
+    let target: (CaptureSession, CGRect?)? = await MainActor.run {
+      self.region = region
+      guard let capture else { return nil }
+      let unit = CGRect(x: 0, y: 0, width: 1, height: 1)
+      let interest: CGRect? = switch region {
+      case .full: unit
+      case .paused: nil
+      // CSS px == points: the web view and the preview share the same frame.
+      case let .rect(rect): Self.validInterest(preview.videoLayer.metadataOutputRectConverted(fromLayerRect: rect), within: unit)
+      }
+      return (capture, interest)
     }
-    await capture.setRectOfInterest(interest)
+    guard let target else { return }
+    await target.0.setRectOfInterest(target.1)
   }
 
   /// AVFoundation throws (crashes) on a non-finite or out-of-range `rectOfInterest`. Before the
